@@ -22,7 +22,7 @@ The fetch script extracts the RFC's [vLLM reference revision](https://github.com
 | [Bailian trace stats](results/trace-stats-bailian.jsonl), [Mooncake trace stats](results/trace-stats-mooncake.jsonl) | Trace profiles from `scripts/trace_stats.py` |
 | [Static layouts](results/static-layouts.md) | vLLM planner groups, packed stride and slot waste for gpt-oss-120b and Gemma 3 27B |
 | [DeepSeek-V4.1-Flash layouts](results/dsv41-layouts.md) | Groups and physical slots from vllm-ascend's planner for Ascend A3 (BF16) and A5 (packed) |
-| [Simulator vs vLLM](results/validation.md) | 66 step-by-step checks of the packed simulator against the reference scheduler |
+| [Simulator vs vLLM](results/validation.md) | 61 step-by-step checks of the packed simulator against the reference scheduler |
 | [Acceptance report](results/acceptance.md) | Acceptance criteria and their outcome |
 | Control traces (Trace A, Coder, Thinking; two busiest windows each, 3 seeds) | [Qwen3-Next](results/qwen3-next-traceB-controls.md), [Gemma 3](results/gemma3-27b-traceB-controls.md), [gpt-oss](results/gpt-oss-120b-traceB-controls.md), [DeepSeek-V4.1-Flash A3](results/dsv41-flash-a3-traceB-controls.md), [DeepSeek-V4.1-Flash A5](results/dsv41-flash-a5-traceB-controls.md), [two-group illustration](results/dsv4-like-traceB-controls.md) |
 | Packed vs ideal, RFC window, 10 seeds | [Qwen3-Next](results/qwen3-next-traceB.md), [Gemma 3](results/gemma3-27b-traceB.md), [gpt-oss](results/gpt-oss-120b-traceB.md), [DeepSeek-V4.1-Flash A3](results/dsv41-flash-a3-traceB.md), [DeepSeek-V4.1-Flash A5](results/dsv41-flash-a5-traceB.md), [two-group illustration](results/dsv4-like-traceB.md) |
@@ -114,7 +114,7 @@ PYTHONPATH=upstream/vllm-e5515106efc2cbdd51c84a5428062c6b5db90566 \
 python3 scripts/summarize_validation.py results/validation/*.json
 ```
 
-[64 of 66 checks](results/validation.md) match vLLM exactly: the same schedule and free-block count at every step, and the same TTFT and prefix hit for every request, over 320,969 steps in total. They cover the six layouts, sparse and dense retention, the five busiest Trace B windows at several budgets, and one window each of Trace A, Coder and Thinking. The two exceptions are Qwen3-Next on the Coder and Thinking windows (1.5 GiB), which are long-prompt or long-output runs with many preemptions:
+[59 of 61 checks](results/validation.md) match vLLM exactly: the same schedule and free-block count at every step, and the same TTFT and prefix hit for every request, over 304,662 steps in total. They cover the six layouts, sparse and dense retention, the five busiest Trace B windows at several budgets, and one window each of Trace A, Coder and Thinking. The two exceptions are Qwen3-Next on the Coder and Thinking windows (1.5 GiB), which are long-prompt or long-output runs with many preemptions:
 
 - Every request's prefix hit matches.
 - Coder: 18,680 of 18,696 steps are identical, and mean TTFT is off by +0.71%.

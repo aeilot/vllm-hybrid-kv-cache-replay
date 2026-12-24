@@ -50,16 +50,11 @@
 | gpt-oss-120b-traceB | sparse | traceB-w5-5106.553 | 0.5 GiB | 3.813 s | 3.813 s | +0.0% / +0.0% / +0.0% | 0 ms | 368/368 | 2812/2812 |
 | qwen3-next-traceB | dense | rfc71516-window | 1.5 GiB | 3.356 s | 3.356 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3369/3369 |
 | qwen3-next-traceB | dense | rfc71516-window | 6 GiB | 0.721 s | 0.721 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3054/3054 |
-| qwen3-next-traceB | dense | rfc71516-window | 6 GiB | 0.721 s | 0.721 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3054/3054 |
 | qwen3-next-traceB | sparse | coder-w1-5524.408 | 1.5 GiB | 24.997 s | 25.175 s | +0.7% / +1.1% / +1.0% | 0 ms | 96/96 | 18680/18696 |
-| qwen3-next-traceB | sparse | rfc71516-window | 1 GiB | 6.063 s | 6.063 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3810/3810 |
 | qwen3-next-traceB | sparse | rfc71516-window | 1 GiB | 6.063 s | 6.063 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3810/3810 |
 | qwen3-next-traceB | sparse | rfc71516-window | 1.5 GiB | 3.983 s | 3.983 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3448/3448 |
 | qwen3-next-traceB | sparse | rfc71516-window | 2 GiB | 2.738 s | 2.738 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3275/3275 |
-| qwen3-next-traceB | sparse | rfc71516-window | 2 GiB | 2.738 s | 2.738 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3275/3275 |
 | qwen3-next-traceB | sparse | rfc71516-window | 3 GiB | 1.629 s | 1.629 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3114/3114 |
-| qwen3-next-traceB | sparse | rfc71516-window | 3 GiB | 1.629 s | 1.629 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3114/3114 |
-| qwen3-next-traceB | sparse | rfc71516-window | 6 GiB | 0.717 s | 0.717 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3054/3054 |
 | qwen3-next-traceB | sparse | rfc71516-window | 6 GiB | 0.717 s | 0.717 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3054/3054 |
 | qwen3-next-traceB | sparse | thinking-w1-232.518 | 1.5 GiB | 180.996 s | 180.952 s | -0.0% / -0.0% / -0.0% | 13 ms | 114/114 | 27396/48955 |
 | qwen3-next-traceB | sparse | traceB-w2-5039.783 | 1.5 GiB | 3.320 s | 3.320 s | +0.0% / +0.0% / +0.0% | 0 ms | 378/378 | 2412/2412 |
