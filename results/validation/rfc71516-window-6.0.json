@@ -1,0 +1,35 @@
+{
+ "window": "rfc71516-window.jsonl",
+ "budget_gib": 6.0,
+ "capacity_blocks": 1637,
+ "ttft_upstream": {
+  "mean": 0.7212,
+  "p50": 0.5968,
+  "p90": 1.4463,
+  "p99": 1.6155
+ },
+ "ttft_sim": {
+  "mean": 0.7106,
+  "p50": 0.5966,
+  "p90": 1.3876,
+  "p99": 1.5833
+ },
+ "requests_same_ttft_within_1ms": 252,
+ "requests": 385,
+ "abs_ttft_diff_p50_p90_max_s": [
+  0.0,
+  0.0224,
+  0.1002
+ ],
+ "prefix_hit_tokens_upstream": 91200,
+ "prefix_hit_tokens_sim": 93440,
+ "requests_same_hit": 383,
+ "upstream_steps": 3054,
+ "sim_steps": 3054,
+ "steps_compared": 3054,
+ "identical_schedule_steps": 3050,
+ "identical_schedule_and_free_steps": 3050,
+ "first_divergence_step": 220,
+ "first_schedule_divergence_step": 220,
+ "divergence": []
+}
