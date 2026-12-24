@@ -58,6 +58,8 @@ class Layout:
     swa_costs: tuple = () # pool units per SWA group block (sums to swa_cost)
     swa_replay: bool = False   # DeepSeek-V4.1 bounded replay: SWA is not prefix
                                # cached; a hit recomputes its last window
+    ring_cost: int = 0    # pool units per request for ring groups (vLLM
+                          # CircularBufferManager: one block per request)
 
 
 def build_layouts(model, budget_bytes, ckpt_tokens=None):
@@ -93,18 +95,19 @@ def build_group_layouts(model, budget_bytes):
     B, stride = model["block_tokens"], model["stride_bytes"]
     full = [g["page_bytes"] for g in model["groups"] if g["kind"] == "full"]
     swa = [g["page_bytes"] for g in model["groups"] if g["kind"] == "swa"]
+    ring = [g["page_bytes"] for g in model["groups"] if g["kind"] == "ring"]
     window = model.get("sliding_window", 0)
     replay = model.get("swa_bounded_replay", False)
     packed = Layout("packed", B, len(full), 0, budget_bytes // stride - 1, stride, B,
                     swa_cost=len(swa), swa_window=window, swa_costs=(1,) * len(swa),
-                    swa_replay=replay)
+                    swa_replay=replay, ring_cost=len(ring))
     ideal = Layout("ideal_shared_bytes", B, sum(full), 0, budget_bytes - stride, 1, B,
                    swa_cost=sum(swa), swa_window=window, swa_costs=tuple(swa),
-                   swa_replay=replay)
+                   swa_replay=replay, ring_cost=sum(ring))
     geo = {"block_tokens": B, "stride_bytes": stride, "full_groups": len(full),
-           "swa_groups": len(swa), "sliding_window": window,
-           "packed_slot_waste": round(1 - (sum(full) + sum(swa))
-                                      / (stride * (len(full) + len(swa))), 4)}
+           "swa_groups": len(swa), "ring_groups": len(ring), "sliding_window": window,
+           "packed_slot_waste": round(1 - (sum(full) + sum(swa) + sum(ring))
+                                      / (stride * (len(full) + len(swa) + len(ring))), 4)}
     return geo, packed, ideal
 
 
@@ -217,6 +220,7 @@ class Request:
     blocks: list = field(default_factory=list)   # cache key or None (private)
     swa: list = field(default_factory=list)      # cache key, None (private), False (freed)
     has_state: bool = False
+    has_ring: bool = False
     pending: list = field(default_factory=list)  # states released next step
     junction: int = 0                            # attention-only hit end
     swa_anchor: int = 0                          # hit end a bounded replay rebuilds
@@ -491,7 +495,7 @@ class Engine:
         a, ap, w, wp, st = self.demand_parts(req, end, hit_keys, hit_ckpt, swa_keys, cap)
         L = self.L
         return ((a + ap) * L.attn_cost + w * L.swa_cost + wp
-                + (st * self.gcost if st else 0))
+                + (st * self.gcost if st else 0) + (0 if req.has_ring else L.ring_cost))
 
     def releases_resume_state(self, req, end):
         """Whether this step's decode crossing frees the held boundary state
@@ -532,6 +536,9 @@ class Engine:
             else:
                 req.pending.append(req.state_item)
             req.state_item = None
+        if L.ring_cost and not req.has_ring:
+            pool.alloc(L.ring_cost)
+            req.has_ring = True
         while len(req.blocks) < math.ceil(end / L.block_tokens):
             pool.alloc(L.attn_cost)
             req.blocks.append(None)
@@ -613,6 +620,9 @@ class Engine:
         req.blocks = []
         self.swa_release(req.swa)
         req.swa = []
+        if req.has_ring:
+            self.pool.free(self.L.ring_cost)
+            req.has_ring = False
         states = list(req.pending)
         if req.resume_state is True:
             # Cached on free under a key no other request can hit (it covers
@@ -638,7 +648,7 @@ class Engine:
         self.waiting.appendleft(req)
 
     # ---- fixed-state counterfactual --------------------------------------------
-    def ideal_fit(self, req, end, hit_keys, hit_ckpt, swa_keys=()):
+    def ideal_fit(self, req, end, hit_keys, hit_ckpt, swa_keys=(), cap=False):
         """Would the same live state and demand fit the ideal layout?"""
         I, L, B = self.counterfactual, self.L, self.L.block_tokens
         assert not self.has_swa or I.block_tokens == B
@@ -656,17 +666,18 @@ class Engine:
                 if entry is None:
                     tokens = min(B, r.computed - j * B)
                     live += math.ceil(tokens / IB) * I.attn_cost
-            live += sum(e is None for e in r.swa) * I.swa_cost
+            live += sum(e is None for e in r.swa) * I.swa_cost + r.has_ring * I.ring_cost
             if self.has_gdn:
                 live += self.private_states(r) * I.state_cost
-        a, ap, w, wp, st = self.demand_parts(req, end, hit_keys, hit_ckpt, swa_keys)
+        a, ap, w, wp, st = self.demand_parts(req, end, hit_keys, hit_ckpt, swa_keys, cap)
         hit = req.computed
         held = len(hit_keys) * B // IB + len(req.blocks) * B // IB
         need = max(0, math.ceil(end / IB) - held) * I.attn_cost
         swa_pinned = sum(I.swa_costs[g] for entry in swa_keys
                          for g, i in enumerate(entry) if self.pool.items[i][1] == 0)
         need += ap * full_block + w * I.swa_cost + swa_pinned + st * group_state
-        packed_need = self.demand(req, end, hit_keys, hit_ckpt, swa_keys) * L.unit_bytes
+        need += 0 if req.has_ring else I.ring_cost
+        packed_need = self.demand(req, end, hit_keys, hit_ckpt, swa_keys, cap) * L.unit_bytes
         return live + need <= I.capacity, {
             "packed_live_bytes": self.pool.live * L.unit_bytes,
             "ideal_live_bytes": live, "ideal_need_bytes": need,
@@ -743,8 +754,14 @@ class Engine:
                 record = {"t": round(self.now, 6), "rid": req.rid, "fits": fits,
                           "need": need, "available": self.pool.available()}
                 if not fits and self.counterfactual:
-                    record["ideal_fits"], record["bytes"] = self.ideal_fit(
-                        req, end, hit_keys, hit_ckpt, swa_keys)
+                    # Same two checks as admission: this chunk and, under
+                    # scheduler_reserve_full_isl, the whole sequence.
+                    chunk = self.ideal_fit(req, end, hit_keys, hit_ckpt, swa_keys)
+                    whole = self.ideal_fit(req, req.prefill_len, hit_keys, hit_ckpt,
+                                           swa_keys, cap=True)
+                    binding = max(chunk, whole, key=lambda f: f[1]["packed_need_bytes"])
+                    record["ideal_fits"] = chunk[0] and whole[0]
+                    record["bytes"] = binding[1]
                 self.decisions.append(record)
             if not fits:
                 self.stop_reason = "kv"
@@ -834,8 +851,9 @@ class Engine:
         pinned = sum(c for c, ref in pool.items.values() if ref > 0)
         states = sum(self.private_states(r) for r in self.running)
         swa_private = sum(e is None for r in self.running for e in r.swa)
+        rings = sum(r.has_ring for r in self.running)
         expect = (private * self.L.attn_cost + pinned + states * self.L.state_cost
-                  + swa_private * self.L.swa_cost)
+                  + swa_private * self.L.swa_cost + rings * self.L.ring_cost)
         assert pool.live == expect, (pool.live, expect)
         assert pool.live + pool.evictable <= pool.capacity
         assert pool.evictable == sum(c for c, ref in pool.items.values() if ref == 0)

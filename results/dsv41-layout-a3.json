@@ -1,0 +1,358 @@
+{
+ "device": "A3",
+ "a5_packed_cache": false,
+ "block_size": 128,
+ "bounded_replay": false,
+ "stride_bytes": 540928,
+ "slots": [
+  {
+   "page_bytes": 131072,
+   "members": [
+    {
+     "layer": "model.layers.2.self_attn.long_kv_cache",
+     "kind": "mla",
+     "unpadded_bytes": 65536
+    },
+    {
+     "layer": "model.layers.2.self_attn.indexer.k_cache",
+     "kind": "mla",
+     "unpadded_bytes": 8320
+    },
+    {
+     "layer": "model.layers.2.self_attn.compressor.state_cache",
+     "kind": "compressor_state",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.0.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.4.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.8.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.12.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.16.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.20.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.24.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.28.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.32.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.36.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    }
+   ]
+  },
+  {
+   "page_bytes": 131072,
+   "members": [
+    {
+     "layer": "model.layers.8.self_attn.long_kv_cache",
+     "kind": "mla",
+     "unpadded_bytes": 65536
+    },
+    {
+     "layer": "model.layers.8.self_attn.indexer.k_cache",
+     "kind": "mla",
+     "unpadded_bytes": 8320
+    },
+    {
+     "layer": "model.layers.8.self_attn.compressor.state_cache",
+     "kind": "compressor_state",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.1.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.5.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.9.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.13.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.17.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.21.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.25.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.29.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.33.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.37.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    }
+   ]
+  },
+  {
+   "page_bytes": 131072,
+   "members": [
+    {
+     "layer": "model.layers.14.self_attn.long_kv_cache",
+     "kind": "mla",
+     "unpadded_bytes": 65536
+    },
+    {
+     "layer": "model.layers.14.self_attn.indexer.k_cache",
+     "kind": "mla",
+     "unpadded_bytes": 8320
+    },
+    {
+     "layer": "model.layers.14.self_attn.compressor.state_cache",
+     "kind": "compressor_state",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.2.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.6.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.10.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.14.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.18.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.22.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.26.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.30.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.34.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.38.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    }
+   ]
+  },
+  {
+   "page_bytes": 147712,
+   "members": [
+    {
+     "layer": "model.layers.20.self_attn.long_kv_cache",
+     "kind": "mla",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.20.self_attn.indexer.k_cache",
+     "kind": "mla",
+     "unpadded_bytes": 16640
+    },
+    {
+     "layer": "model.layers.3.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.7.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.11.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.15.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.19.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.23.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.27.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.31.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.35.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    },
+    {
+     "layer": "model.layers.39.self_attn.swa_cache",
+     "kind": "swa",
+     "unpadded_bytes": 131072
+    }
+   ]
+  }
+ ],
+ "scheduler_groups": [
+  {
+   "kind": "mla",
+   "layers": 8,
+   "block_tokens": 128,
+   "page_bytes": 369280
+  },
+  {
+   "kind": "compressor_state",
+   "layers": 3,
+   "block_tokens": 32,
+   "page_bytes": 393216
+  },
+  {
+   "kind": "swa",
+   "layers": 4,
+   "block_tokens": 128,
+   "page_bytes": 524288
+  },
+  {
+   "kind": "swa",
+   "layers": 4,
+   "block_tokens": 128,
+   "page_bytes": 524288
+  },
+  {
+   "kind": "swa",
+   "layers": 4,
+   "block_tokens": 128,
+   "page_bytes": 524288
+  },
+  {
+   "kind": "swa",
+   "layers": 4,
+   "block_tokens": 128,
+   "page_bytes": 524288
+  },
+  {
+   "kind": "swa",
+   "layers": 4,
+   "block_tokens": 128,
+   "page_bytes": 524288
+  },
+  {
+   "kind": "swa",
+   "layers": 4,
+   "block_tokens": 128,
+   "page_bytes": 524288
+  },
+  {
+   "kind": "swa",
+   "layers": 4,
+   "block_tokens": 128,
+   "page_bytes": 524288
+  },
+  {
+   "kind": "swa",
+   "layers": 4,
+   "block_tokens": 128,
+   "page_bytes": 524288
+  },
+  {
+   "kind": "swa",
+   "layers": 4,
+   "block_tokens": 128,
+   "page_bytes": 524288
+  },
+  {
+   "kind": "swa",
+   "layers": 4,
+   "block_tokens": 128,
+   "page_bytes": 524288
+  }
+ ]
+}

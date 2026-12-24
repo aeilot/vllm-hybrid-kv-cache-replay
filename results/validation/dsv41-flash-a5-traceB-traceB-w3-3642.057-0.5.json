@@ -1,0 +1,36 @@
+{
+ "config": "dsv41-flash-a5-traceB",
+ "window": "traceB-w3-3642.057.jsonl",
+ "retention": "sparse",
+ "budget_gib": 0.5,
+ "capacity_blocks": 1158,
+ "ttft_upstream": {
+  "mean": 2.3433,
+  "p50": 2.5755,
+  "p90": 3.8719,
+  "p99": 4.6306
+ },
+ "ttft_sim": {
+  "mean": 2.3433,
+  "p50": 2.5755,
+  "p90": 3.8719,
+  "p99": 4.6306
+ },
+ "requests_same_ttft_within_1ms": 370,
+ "requests": 370,
+ "abs_ttft_diff_p50_p90_max_s": [
+  0.0,
+  0.0,
+  0.0
+ ],
+ "prefix_hit_tokens_upstream": 62848,
+ "prefix_hit_tokens_sim": 62848,
+ "requests_same_hit": 370,
+ "upstream_steps": 1426,
+ "sim_steps": 1426,
+ "steps_compared": 1426,
+ "identical_schedule_steps": 1426,
+ "identical_schedule_and_free_steps": 1426,
+ "first_divergence_step": null,
+ "first_schedule_divergence_step": null
+}

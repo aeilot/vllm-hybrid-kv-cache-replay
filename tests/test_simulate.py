@@ -147,5 +147,15 @@ class GroupLayoutTest(unittest.TestCase):
         self.assertEqual(done["2"].hit_tokens, 0)
 
 
+    def test_ring_group_holds_one_block_per_request(self):
+        model = dict(REPLAY, groups=REPLAY["groups"] + [{"kind": "ring", "page_bytes": 1024}])
+        _, packed, ideal = S.build_layouts(model, 400 * 4096)
+        self.assertEqual((packed.ring_cost, ideal.ring_cost), (1, 1024))
+        engine = S.Engine(packed, SCHED, STEP, check=True)
+        done = engine.run(S.load_requests(write_trace(self.rows(count=20))))
+        self.assertEqual(len(done), 20)
+        self.assertEqual(engine.pool.live, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

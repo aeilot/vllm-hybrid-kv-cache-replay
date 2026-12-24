@@ -1,0 +1,103 @@
+{
+  "description": "DeepSeek-V4.1-Flash on Ascend A3 (BF16 KV), groups and slot placement from vllm-ascend's planner (scripts/dsv4_layout.py, vllm-ascend 9d4d8d8): one MLA group (long KV + indexer of the 4 KV-source layers), one compressor ring group, ten bounded-replay SWA groups; 128-token blocks, window 128; draft layers left out. Every block ID reserves one page in each physical slot, so the packed unit is the sum of the slots.",
+  "model": {
+    "type": "attention_groups",
+    "block_tokens": 128,
+    "stride_bytes": 540928,
+    "sliding_window": 128,
+    "swa_bounded_replay": true,
+    "groups": [
+      {
+        "kind": "full",
+        "layers": 8,
+        "page_bytes": 369280
+      },
+      {
+        "kind": "ring",
+        "layers": 3,
+        "page_bytes": 393216
+      },
+      {
+        "kind": "swa",
+        "layers": 4,
+        "page_bytes": 524288
+      },
+      {
+        "kind": "swa",
+        "layers": 4,
+        "page_bytes": 524288
+      },
+      {
+        "kind": "swa",
+        "layers": 4,
+        "page_bytes": 524288
+      },
+      {
+        "kind": "swa",
+        "layers": 4,
+        "page_bytes": 524288
+      },
+      {
+        "kind": "swa",
+        "layers": 4,
+        "page_bytes": 524288
+      },
+      {
+        "kind": "swa",
+        "layers": 4,
+        "page_bytes": 524288
+      },
+      {
+        "kind": "swa",
+        "layers": 4,
+        "page_bytes": 524288
+      },
+      {
+        "kind": "swa",
+        "layers": 4,
+        "page_bytes": 524288
+      },
+      {
+        "kind": "swa",
+        "layers": 4,
+        "page_bytes": 524288
+      },
+      {
+        "kind": "swa",
+        "layers": 4,
+        "page_bytes": 524288
+      }
+    ]
+  },
+  "scheduler": {
+    "max_num_seqs": 128,
+    "max_num_batched_tokens": 4096,
+    "watermark": 0.0
+  },
+  "step_time": {
+    "base_s": 0.008,
+    "per_prefill_token_s": 3.5e-05,
+    "per_decode_seq_s": 6e-05,
+    "per_context_token_s": 0.0
+  },
+  "sweep": {
+    "budget_gib": [
+      0.5,
+      1,
+      1.5,
+      2,
+      3,
+      4
+    ],
+    "step_time_scale": [
+      0.5,
+      1.0,
+      2.0
+    ],
+    "ideal_ckpt_tokens": [
+      null
+    ],
+    "seeds": 10
+  },
+  "jitter_s": 0.001
+}

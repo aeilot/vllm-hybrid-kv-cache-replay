@@ -5,15 +5,17 @@ These criteria were fixed before the SWA and DeepSeek-V4.1-like work started.
 | # | Criterion | Standard | Result | Evidence |
 | --- | --- | --- | --- | --- |
 | A1 | Static layouts | Run the vLLM planner on gpt-oss-120b and Gemma 3 27B; report group bytes, packed stride and slot waste | **Met** | [static-layouts.md](static-layouts.md): gpt-oss 0% at TP 1 to 8. Gemma 3 has 7 groups (SWA 9/9/9/9/8/8 layers, full 10), 8 padding layers out of 70, 10% to 20% waste per SWA slot and 11.4% over all group slots. The same holds for the BLHNC and LBHNC layouts at every TP. |
-| A2 | DeepSeek-V4.1-like layout | Reproduce the RFC's 360.625 KiB slot and 256 KiB group | **Partly met** | `configs/dsv4-like-traceB.json` uses exactly those sizes (369,280 B and 262,144 B), but they come from the RFC text; they are not derived from the model. The DeepSeek-V4 model code is not in the reference revision, and the Ascend group list is not public. Compressor-state groups are omitted. Results for this layout are illustrative. |
-| B1 | SWA semantics vs vLLM | Mean TTFT error ≤ ±5% and equal prefix hit for ≥ 90% of requests; ≥ 95% identical steps without memory pressure | **Exceeded** | [validation.md](validation.md): all 41 runs match exactly, with the same schedule and free blocks at all 117,411 steps and the same TTFT and prefix hit for every request. This includes the 7 sparse and 2 dense gpt-oss runs, the 8 sparse and 2 dense Gemma 3 runs, and the 9 sparse and 2 dense bounded-replay runs. |
-| B2 | GDN regression | Unit tests pass; GDN agreement does not get worse | **Exceeded** | 9/9 unit tests pass. The 11 Qwen3-Next runs went from ±3% (previous commit) to exact at every step. |
-| B3 | Ledger invariants | No assertion failure with `--check` | **Met** | 216 runs with `--check`: four layouts × sparse and dense retention × every budget and step-time scale of each sweep, seed 0, RFC window. All exited cleanly. |
+| A2 | DeepSeek-V4.1-like layout | Reproduce the RFC's 360.625 KiB slot and 256 KiB group | **Met for 360.625 KiB; 256 KiB explained, not reproduced** | [dsv41-layouts.md](dsv41-layouts.md): vllm-ascend 9d4d8d8's planner, run on the published DeepSeek-V4.1-Flash config, gives an MLA group of exactly 360.625 KiB on A3 (BF16, 128-token blocks). That is the long KV plus indexer of the four KV-source layers. The RFC's 256 KiB matches two BF16 SWA layers per group, but this revision groups four (512 KiB), so the RFC likely used a different revision. The real layouts for A3 and A5 (1 MLA, 1 compressor ring and 10 bounded-replay SWA groups) replace the two-group illustration, which is kept for reference. Draft layers are left out. |
+| B1 | SWA semantics vs vLLM | Mean TTFT error ≤ ±5% and equal prefix hit for ≥ 90% of requests; ≥ 95% identical steps without memory pressure | **Exceeded** | [validation.md](validation.md): all 55 runs match exactly, with the same schedule and free blocks at all 155,043 steps and the same TTFT and prefix hit for every request. This covers gpt-oss, Gemma 3, the two-group bounded-replay illustration, and the real DeepSeek-V4.1-Flash A3 and A5 layouts, whose compressor ring groups are checked against `CircularBufferManager`. |
+| B2 | GDN regression | Unit tests pass; GDN agreement does not get worse | **Exceeded** | 10/10 unit tests pass. The 11 Qwen3-Next runs went from ±3% (previous commit) to exact at every step. |
+| B3 | Ledger invariants | No assertion failure with `--check` | **Met** | 288 runs with `--check`: six layouts × sparse and dense retention × every budget and step-time scale of each sweep, seed 0, RFC window. All exited cleanly. |
 | C | Replay | Re-run the GDN, full + SWA and DeepSeek-V4.1-like sweeps with the accepted model | **Done** | [README findings](../README.md#findings), with per-layout tables linked from the README results table. |
 
 ## What the validation does and does not show
 
 The validation shows that the packed simulator reproduces vLLM's scheduler and KV manager at this revision on these traces. That covers scheduling, chunking, admission (including the full-sequence gate), prefix caching under sparse and dense retention, eviction order, GDN checkpoints and SWA bounded replay.
+
+For DeepSeek-V4.1 the layout comes from vllm-ascend's planner and the scheduling from upstream vLLM at the reference revision. The Ascend-specific schedulers and managers (for example `AscendCircularBufferManager`, which only adds page zeroing) were not run.
 
 It does not validate the ideal layout, which has no vLLM implementation; that layout changes only allocation costs. It also does not validate the step-time model, which is an uncalibrated placeholder. Finally, it does not validate behavior that the harness turns off: speculative decoding, KV connectors, DP routing and the watermark.
 
@@ -31,3 +33,4 @@ Each of these changed the results compared with earlier drafts.
    - Decode-boundary states are held only past the prompt's last block.
    - Block hashes cover a request's own output tokens.
    - Bounded replay drops hits no longer than the window.
+8. The fixed-state counterfactual now applies both admission checks (this chunk and the whole sequence). It previously checked only the chunk, which gave negative shortfalls when the whole-sequence check was the one that blocked.

@@ -2,7 +2,8 @@
 # Usage: fetch_inputs.sh [--all]
 #   default: vLLM reference revision + Bailian Trace B and the RFC window
 #   --all:   also the other Bailian traces and Mooncake FAST25 traces in data/traces/
-#            and the HF configs static_layouts.py reads in data/hf/
+#            the HF configs static_layouts.py reads in data/hf/, and vllm-ascend
+#            plus the DeepSeek-V4.1-Flash config dsv4_layout.py reads
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
@@ -55,3 +56,15 @@ for model in openai/gpt-oss-120b unsloth/gemma-3-27b-it; do
     out="data/hf/${model//\//_}.json"
     [[ -f $out ]] || curl -fLsS --retry 2 -o "$out" "https://huggingface.co/$model/resolve/main/config.json"
 done
+
+# vllm-ascend (pinned) and the DeepSeek-V4.1-Flash config for scripts/dsv4_layout.py.
+ascend_rev=9d4d8d8fb3362495fa76dc94f740abd241ca2149
+if [[ ! -d upstream/vllm-ascend-$ascend_rev ]]; then
+    curl -fLsS --retry 2 -o "$scratch/vllm-ascend.tar.gz" \
+        "https://codeload.github.com/vllm-project/vllm-ascend/tar.gz/$ascend_rev"
+    tar -xzf "$scratch/vllm-ascend.tar.gz" -C upstream
+fi
+mkdir -p data/hf-dsv4
+[[ -f data/hf-dsv4/deepseek-v4.1-flash.json ]] || curl -fLsS --retry 2 \
+    -o data/hf-dsv4/deepseek-v4.1-flash.json \
+    "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/resolve/main/config.json"

@@ -28,7 +28,7 @@ from vllm.v1.core.kv_cache_utils import (  # noqa: E402
     get_request_block_hasher, init_none_hash)
 from vllm.v1.core.sched.scheduler import Scheduler  # noqa: E402
 from vllm.v1.core.single_type_kv_cache_manager import (  # noqa: E402
-    FullAttentionManager, MambaManager, SlidingWindowManager)
+    CircularBufferManager, FullAttentionManager, MambaManager, SlidingWindowManager)
 from vllm.v1.kv_cache_interface import (  # noqa: E402
     AttentionSpec, KVCacheConfig, KVCacheGroup, MambaSpec)
 from vllm.v1.outputs import ModelRunnerOutput  # noqa: E402
@@ -52,6 +52,10 @@ def build_scheduler(layout, sched, model_name):
     spec = AttentionSpec(block_size=B, num_kv_heads=1, head_size=1, dtype=torch.float32)
     groups = [group(f"attn{i}", FullAttentionManager.layer_config(spec))
               for i in range(layout.attn_cost)]
+    ring_spec = AttentionSpec(block_size=32, num_kv_heads=1, head_size=1,
+                              dtype=torch.float32)
+    groups += [group(f"ring{i}", CircularBufferManager.layer_config(ring_spec))
+               for i in range(layout.ring_cost)]
     groups += [group(f"swa{i}", SlidingWindowManager.layer_config(
                    spec, sliding_window=layout.swa_window,
                    bounded_replay=layout.swa_replay))
