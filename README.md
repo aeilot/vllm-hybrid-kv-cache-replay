@@ -22,8 +22,9 @@ The fetch script extracts the RFC's [vLLM reference revision](https://github.com
 | [Bailian trace stats](results/trace-stats-bailian.jsonl), [Mooncake trace stats](results/trace-stats-mooncake.jsonl) | Trace profiles from `scripts/trace_stats.py` |
 | [Static layouts](results/static-layouts.md) | vLLM planner groups, packed stride and slot waste for gpt-oss-120b and Gemma 3 27B |
 | [DeepSeek-V4.1-Flash layouts](results/dsv41-layouts.md) | Groups and physical slots from vllm-ascend's planner for Ascend A3 (BF16) and A5 (packed) |
-| [Simulator vs vLLM](results/validation.md) | 55 step-by-step checks of the packed simulator against the reference scheduler |
+| [Simulator vs vLLM](results/validation.md) | 66 step-by-step checks of the packed simulator against the reference scheduler |
 | [Acceptance report](results/acceptance.md) | Acceptance criteria and their outcome |
+| Control traces (Trace A, Coder, Thinking; two busiest windows each, 3 seeds) | [Qwen3-Next](results/qwen3-next-traceB-controls.md), [Gemma 3](results/gemma3-27b-traceB-controls.md), [gpt-oss](results/gpt-oss-120b-traceB-controls.md), [DeepSeek-V4.1-Flash A3](results/dsv41-flash-a3-traceB-controls.md), [DeepSeek-V4.1-Flash A5](results/dsv41-flash-a5-traceB-controls.md), [two-group illustration](results/dsv4-like-traceB-controls.md) |
 | Packed vs ideal, RFC window, 10 seeds | [Qwen3-Next](results/qwen3-next-traceB.md), [Gemma 3](results/gemma3-27b-traceB.md), [gpt-oss](results/gpt-oss-120b-traceB.md), [DeepSeek-V4.1-Flash A3](results/dsv41-flash-a3-traceB.md), [DeepSeek-V4.1-Flash A5](results/dsv41-flash-a5-traceB.md), [two-group illustration](results/dsv4-like-traceB.md) |
 | Packed vs ideal, five busiest windows, 3 seeds | [Qwen3-Next](results/qwen3-next-traceB-windows.md), [Gemma 3](results/gemma3-27b-traceB-windows.md), [gpt-oss](results/gpt-oss-120b-traceB-windows.md), [DeepSeek-V4.1-Flash A3](results/dsv41-flash-a3-traceB-windows.md), [DeepSeek-V4.1-Flash A5](results/dsv41-flash-a5-traceB-windows.md), [two-group illustration](results/dsv4-like-traceB-windows.md) |
 
@@ -80,6 +81,7 @@ All of the following follows the reference revision with default settings. The v
   - Sparse SWA caches only the window tail before the resend point, the prompt end and the shared-prefix junction.
   - Sparse GDN caches states only on those boundaries, writes the prefill checkpoint only in the final chunk, and holds the latest decode-boundary state.
   - Dense retention caches every full block and state.
+  - After preemption, a request's recompute uses vLLM's prefill end (`max(prompt, num_tokens - 1)`). A recompute chunk stops at the last cacheable boundary when the prefill checkpoint cannot be exported. A state past the prompt's last block (a recompute checkpoint, a recompute hit, or the live state when the request stops exactly on a boundary) is held or cached for decode resume, under a key only that request can hit.
 - **GDN.**
   - Prefill chunks floor to block boundaries and stop at the shared-prefix junction.
   - A state cached in the current step cannot be hit until the next step.
@@ -112,11 +114,28 @@ PYTHONPATH=upstream/vllm-e5515106efc2cbdd51c84a5428062c6b5db90566 \
 python3 scripts/summarize_validation.py results/validation/*.json
 ```
 
-[All 55 checks](results/validation.md) match vLLM exactly: the same schedule and free-block count at every one of 155,043 steps, and the same TTFT and prefix hit for every request. They cover the six layouts, sparse and dense retention, the RFC window at several budgets per layout and the other four busiest windows, from heavy memory pressure to none.
+[64 of 66 checks](results/validation.md) match vLLM exactly: the same schedule and free-block count at every step, and the same TTFT and prefix hit for every request, over 320,969 steps in total. They cover the six layouts, sparse and dense retention, the five busiest Trace B windows at several budgets, and one window each of Trace A, Coder and Thinking. The two exceptions are Qwen3-Next on the Coder and Thinking windows (1.5 GiB), which are long-prompt or long-output runs with many preemptions:
+
+- Every request's prefix hit matches.
+- Coder: 18,680 of 18,696 steps are identical, and mean TTFT is off by +0.71%.
+- Thinking: the first 27,396 of 48,955 steps are identical, and mean TTFT is off by −0.02%.
+
+The remaining difference is in eviction after preemption and is not yet identified.
 
 The ideal layout has no vLLM counterpart. It reuses the validated code and changes only allocation costs.
 
 ### Findings
+
+- **Control traces gain too.** At the same budgets, Trace A (chat), Coder (long prompts) and Thinking (long outputs) are under more KV pressure than Trace B, and the ideal pool helps at least as much. The table shows Δ mean TTFT at 1× step time over the budgets where packed admission is KV-limited at least 20% of the time, with the per-window range in parentheses. Thinking runs at these budgets are deeply overloaded (packed mean TTFT of minutes), so their extremes, up to −99%, reflect queue collapse rather than typical gains. The concern that Trace B was cherry-picked does not hold. These traces also do not show smaller gains at low pressure, because they are not at low pressure.
+
+  | Layout | Trace A | Coder | Thinking |
+  | --- | --- | --- | --- |
+  | Qwen3-Next | −7% to −16% (−1% to −25%) | −8% to −11% (−4% to −19%) | −13% to −34% (−3% to −58%) |
+  | Gemma 3 27B | −13% to −18% (−11% to −19%) | −11% to −14% (−10% to −17%) | −6% to −51% (−4% to −96%) |
+  | DeepSeek-V4.1-Flash A3 | −25% to −28% | −31% to −42% | −11% to −50% (0% to −99%) |
+  | DeepSeek-V4.1-Flash A5 | −79% to −82% | −86% | −50% to −99% (0% to −100%) |
+  | Two-group illustration | −5% to −7% | −5% to −7% | −3% to −24% |
+  | gpt-oss-120b | 0% | 0% | 0% |
 
 - **gpt-oss-120b is the counterexample the RFC asked for.** Its full and SWA groups have identical pages, so packing wastes nothing, and the packed and ideal runs are identical in every configuration.
 - **Short requests near saturation gain.** When admission is KV-limited for 18% to 72% of the time, the ideal pool lowers mean TTFT, averaged over the five busiest windows. Every window improves; the smallest change is shown below.

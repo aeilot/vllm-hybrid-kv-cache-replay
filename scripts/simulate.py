@@ -227,6 +227,9 @@ class Request:
     state_item: tuple | None = None              # cache entry holding the live state
     resume_state: object = False                 # held decode-boundary state:
                                                  # False, True (private) or an entry
+    resume_ckpt: object = None                   # internal checkpoint past the
+                                                 # prompt's last block (recompute)
+    resume_pos: int = 0                          # token position of the held state
     first_admit: float | None = None
     first_token: float | None = None
     finish: float | None = None
@@ -433,9 +436,28 @@ class Engine:
             aligned = end // C * C
             if aligned > start or C <= self.max_tokens:
                 end = aligned
+        else:
+            # The final chunk stops at the last cacheable boundary when the
+            # backend cannot export the prefill checkpoint inside it.
+            C = self.L.ckpt_tokens
+            last_cache = (req.prefill_len - 1) // C * C
+            if start < last_cache < end and not self.checkpoint_exportable(
+                    req, start, end, (self.prefill_end(req) - 1) // C * C):
+                end = last_cache
         if start < req.junction < end:
             end = req.junction
         return end
+
+    @staticmethod
+    def prefill_end(req):
+        """vLLM's prefill end: a resumed request replays up to num_tokens - 1."""
+        return max(req.prompt, req.prefill_len - 1)
+
+    def checkpoint_exportable(self, req, start, end, pos):
+        """vLLM is_mamba_prefill_checkpoint_valid (hash block = block size)."""
+        C = self.L.ckpt_tokens
+        return (start % C == 0 and math.ceil(end / C) - 2 >= start // C
+                and start + C <= pos and start < pos < end)
 
     def internal_ckpt(self, req, start, end):
         """Position of the checkpoint a prefill chunk writes inside itself, or 0.
@@ -445,11 +467,11 @@ class Engine:
         """
         if not self.has_gdn or start >= req.prefill_len:
             return 0
-        if self.sparse and end < req.prefill_len:
+        if self.sparse and end < self.prefill_end(req):
             return 0     # sparse retention reserves it only for the final chunk
         C = self.L.ckpt_tokens
         pos = (end - 1) // C * C
-        if pos >= start + C and pos <= req.hashed:
+        if self.checkpoint_exportable(req, start, end, pos) and pos <= req.hashed:
             return pos
         return 0
 
@@ -533,6 +555,7 @@ class Engine:
                 # Decode crossed a boundary: hold that state until the next
                 # one (vLLM keep_decode_resume_state).
                 req.resume_state = req.state_item or True
+                req.resume_pos = req.computed
             else:
                 req.pending.append(req.state_item)
             req.state_item = None
@@ -565,7 +588,14 @@ class Engine:
             # Internal checkpoint: cached now, held by this request until its
             # next allocation releases it (like the superseded state).
             pool.alloc(L.state_cost)
-            req.pending.append(self.gdn_publish(ckpt, live=True))
+            entry = self.gdn_publish(ckpt, live=True)
+            C = L.ckpt_tokens
+            if self.sparse and pos // C > req.prompt // C:
+                # A recompute prefill past the prompt: vLLM holds this state as
+                # the decode-resume state instead of freeing it next step.
+                req.resume_ckpt = (entry, pos)
+            else:
+                req.pending.append(entry)
             self.step_state_keys.add(ckpt)
         C = L.ckpt_tokens
         # Dense retention caches every full state block, decode ones included;
@@ -583,6 +613,10 @@ class Engine:
     def flush_pending(self, req):
         self.drop_states(req.pending)
         req.pending = []
+        if req.resume_ckpt is not None:
+            if req.resume_state is not False:
+                self.drop_state(req.resume_state)
+            (req.resume_state, req.resume_pos), req.resume_ckpt = req.resume_ckpt, None
 
     def drop_states(self, entries):
         """Release state blocks (listed in block order) the way vLLM's Mamba
@@ -624,13 +658,27 @@ class Engine:
             self.pool.free(self.L.ring_cost)
             req.has_ring = False
         states = list(req.pending)
-        if req.resume_state is True:
-            # Cached on free under a key no other request can hit (it covers
-            # this request's own output tokens).
-            self.gdn_publish(("d", req.rid, req.computed), live=False)
+        if req.resume_ckpt is not None:
+            states.append(req.resume_ckpt[0])
+            req.resume_ckpt = None
+        C = self.L.ckpt_tokens
+        # vLLM cache_blocks_on_free keeps the state at the latest boundary
+        # past the prompt's last block: the live state when the request
+        # stops exactly on a boundary, else the held resume state. Its hash
+        # covers this request's own tokens, so only its recompute can hit it.
+        live_on_boundary = (self.sparse and req.has_state and req.state_item is None
+                            and req.computed % C == 0
+                            and req.computed // C > req.prompt // C
+                            and req.computed <= req.hashed)
+        if req.resume_state is True and not live_on_boundary:
+            self.gdn_publish(self.ckpt_key(req, req.resume_pos), live=False)
+        elif req.resume_state is True:
+            self.pool.free(self.L.state_cost)
         elif req.resume_state is not False:
             states.append(req.resume_state)
-        if req.has_state:
+        if live_on_boundary:
+            self.gdn_publish(self.ckpt_key(req, req.computed), live=False)
+        elif req.has_state:
             states.append(req.state_item)
         self.drop_states(states)
         req.pending = []
@@ -781,7 +829,13 @@ class Engine:
             if hit_ckpt is not None:
                 for item in hit_ckpt:
                     self.pool.pin(item)
-                req.pending.append(hit_ckpt)
+                C = self.L.ckpt_tokens
+                if self.sparse and hit // C > req.prompt // C:
+                    # A recompute hit past the prompt's last block is the
+                    # state vLLM holds for decode resume.
+                    req.resume_state, req.resume_pos = hit_ckpt, hit
+                else:
+                    req.pending.append(hit_ckpt)
             if req.first_admit is None:
                 req.first_admit = self.now
                 req.hit_tokens = req.computed   # after any bounded-replay rewind

@@ -12,6 +12,7 @@ def main():
     parser.add_argument("-k", type=int, default=5)
     parser.add_argument("--window", type=float, default=10.0)
     parser.add_argument("--warmup", type=float, default=2.0)
+    parser.add_argument("--label", default="traceB", help="file name prefix")
     args = parser.parse_args()
     with args.trace.open() as lines:
         rows = [json.loads(line) for line in lines]
@@ -27,7 +28,7 @@ def main():
             break
     args.out_dir.mkdir(parents=True, exist_ok=True)
     for rank, (count, start) in enumerate(chosen, 1):
-        path = args.out_dir / f"traceB-w{rank}-{start:.3f}.jsonl"
+        path = args.out_dir / f"{args.label}-w{rank}-{start:.3f}.jsonl"
         with path.open("w") as out:
             for r in rows:
                 if start - args.warmup <= r["timestamp"] < start + args.window:

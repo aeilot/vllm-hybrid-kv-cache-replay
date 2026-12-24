@@ -12,6 +12,31 @@ def mean_se(values):
     return m, se
 
 
+def traces_table(rows):
+    """Paired deltas per source trace (window file prefix before "-w")."""
+    per = defaultdict(list)
+    for r in rows:
+        per[(r["window"].split("-w")[0], r["budget_gib"], r["step_time_scale"])].append(r)
+    print("| trace | KV budget/rank | step-time scale | runs | packed: time KV-limited | "
+          "packed TTFT mean | Δ TTFT mean | Δ TTFT p90 | per-window range |")
+    print("|" + "---|" * 9)
+    for (trace, budget, scale), runs in sorted(per.items()):
+        rel = lambda pct: [100 * (r["ideal_shared_bytes"]["ttft_s"][pct]  # noqa: E731
+                                  / r["packed"]["ttft_s"][pct] - 1) for r in runs]
+        by_window = defaultdict(list)
+        for r, d in zip(runs, rel("mean")):
+            by_window[r["window"]].append(d)
+        means = [statistics.fmean(v) for v in by_window.values()]
+        kv = statistics.fmean(r["packed"]["admission_stop_time_fraction"].get("kv", 0)
+                              for r in runs)
+        m, se = mean_se(rel("mean"))
+        m90, se90 = mean_se(rel("p90"))
+        print(f"| {trace} | {budget:g} GiB | {scale:g}× | {len(runs)} | {100 * kv:.0f}% | "
+              f"{statistics.fmean(r['packed']['ttft_s']['mean'] for r in runs):.2f} s | "
+              f"{m:+.1f}% ± {se:.1f} | {m90:+.1f}% ± {se90:.1f} | "
+              f"{min(means):+.1f}% … {max(means):+.1f}% |")
+
+
 def windows_table(rows):
     """Per-window mean of paired deltas, then the spread across windows."""
     per = defaultdict(lambda: defaultdict(list))
@@ -43,11 +68,16 @@ def main():
     parser.add_argument("results", type=Path)
     parser.add_argument("--by-window", action="store_true",
                         help="aggregate seeds within each window, then across windows")
+    parser.add_argument("--by-trace", action="store_true",
+                        help="group windows by source trace (control traces)")
     args = parser.parse_args()
     with args.results.open() as lines:
         rows = [json.loads(line) for line in lines]
     if args.by_window:
         windows_table(rows)
+        return
+    if args.by_trace:
+        traces_table(rows)
         return
     groups = defaultdict(list)
     for r in rows:
