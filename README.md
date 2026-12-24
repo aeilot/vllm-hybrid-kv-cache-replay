@@ -20,80 +20,113 @@ The fetch script extracts the RFC's [vLLM reference revision](https://github.com
 | [Trace window](results/trace-window.json) | Counts verified against the public Trace B file |
 | [Synthetic replay](results/synthetic.json) | Smoke test using illustrative page sizes and admission snapshots |
 | [Bailian trace stats](results/trace-stats-bailian.jsonl), [Mooncake trace stats](results/trace-stats-mooncake.jsonl) | Trace profiles from `scripts/trace_stats.py` |
-| [Simulator vs vLLM](results/validation.md) | Step-by-step check of the packed simulator against the reference scheduler |
-| [RFC window, 10 seeds](results/qwen3-next-traceB.md) | Packed vs ideal: KV budget × step-time sweep, ±1 ms arrival jitter |
-| [Five busiest windows, 3 seeds each](results/qwen3-next-traceB-windows.md) | Packed vs ideal across windows |
+| [Static layouts](results/static-layouts.md) | vLLM planner groups, packed stride and slot waste for gpt-oss-120b and Gemma 3 27B |
+| [Simulator vs vLLM](results/validation.md) | 41 step-by-step checks of the packed simulator against the reference scheduler |
+| [Acceptance report](results/acceptance.md) | Acceptance criteria and their outcome |
+| Packed vs ideal, RFC window, 10 seeds | [Qwen3-Next](results/qwen3-next-traceB.md), [Gemma 3](results/gemma3-27b-traceB.md), [gpt-oss](results/gpt-oss-120b-traceB.md), [DeepSeek-V4.1-like](results/dsv4-like-traceB.md) |
+| Packed vs ideal, five busiest windows, 3 seeds | [Qwen3-Next](results/qwen3-next-traceB-windows.md), [Gemma 3](results/gemma3-27b-traceB-windows.md), [gpt-oss](results/gpt-oss-120b-traceB-windows.md), [DeepSeek-V4.1-like](results/dsv4-like-traceB-windows.md) |
 
-`bash scripts/fetch_inputs.sh --all` also downloads Bailian Trace A, Coder and Thinking and the Mooncake FAST25 traces into `data/traces/` and checks their SHA-256. The Bailian stats use the Qwen3-Next TP=4 layout described below (`--tp 4 --kernel-multiple 64`). The Mooncake stats were generated with the script defaults. The prefix-hit figures assume an unbounded cache and are upper bounds.
+`bash scripts/fetch_inputs.sh --all` also downloads Bailian Trace A, Coder and Thinking and the Mooncake FAST25 traces into `data/traces/` and checks their SHA-256. The Bailian stats use the Qwen3-Next TP=4 layout (`--tp 4 --kernel-multiple 64`); the Mooncake stats use the script defaults. Their prefix-hit figures assume an unbounded cache and are upper bounds.
 
-## Scheduler simulation: Qwen3-Next on Trace B
+## Scheduler simulation on Trace B
 
-`scripts/simulate.py` is a standard-library, step-level simulator of one vLLM v1 engine. It runs the same arrivals under two layouts with the same byte budget per rank. The model is Qwen3-Next-80B-A3B in BF16 at TP=4: 12 full-attention layers and 36 GDN layers, grouped as one attention group and three GDN groups of 12 layers each.
+`scripts/simulate.py` is a standard-library, step-level simulator of one vLLM v1 engine. It replays the same arrivals under two layouts with the same byte budget per rank:
 
-- **packed** is the upstream default. With prefix caching and the Triton GDN prefill on CUDA, `_align_hybrid_block_size` aligns the block size to lcm(16, 64). Attention blocks therefore hold 320 tokens, so that one slot (327,680 B per layer) covers a GDN state (274,432 B per layer). States are padded by 19.4%.
-- **ideal_shared_bytes** charges each allocation its own bytes: 16-token attention blocks, unpadded states, and free compaction. It is an upper bound with no relocation cost. GDN checkpoints stay on the same 320-token grid, so only the allocation granularity changes.
+- **packed**: vLLM's shared pool. Every group allocation takes one slot sized by the widest group.
+- **ideal_shared_bytes**: every allocation is charged its own bytes, with free compaction. It is an upper bound with no relocation cost, and it keeps each layout's block and checkpoint grid, so only allocation granularity changes.
 
-For GDN, the best fixed stride equals the packed stride, because the stride must cover a state and is already at the alignment minimum.
+Four layouts, all BF16 at TP=4:
+
+| Config | Groups | Packed slot waste | Notes |
+| --- | --- | --- | --- |
+| `qwen3-next-traceB` | 1 full attention + 3 GDN groups of 12 layers | GDN states padded 19.4%, attention blocks of 320 tokens | `_align_hybrid_block_size` aligns blocks to lcm(16, 64) with prefix caching and the Triton GDN prefill |
+| `gemma3-27b-traceB` | 6 SWA groups (9/9/9/9/8/8 layers) + 1 full group (10 layers), window 1024 | 10% to 20% per SWA slot, 11.4% over all group slots | From the vLLM planner (`static_layouts.py`) |
+| `gpt-oss-120b-traceB` | 1 SWA group + 1 full group of 18 layers, window 128 | 0% | Control: packed and ideal must coincide |
+| `dsv4-like-traceB` | 1 compressed-history group (369,280 B slot) + 1 bounded-replay SWA group (262,144 B), window 128, 128-token blocks | 29% per SWA slot | Illustrative. The two sizes are the RFC's 360.625 KiB and 256 KiB; the real Ascend group list is not public, and compressor-state groups are not modeled |
+
+For GDN, the best fixed stride equals the packed stride, because it must cover a state and is already at the alignment minimum. For gpt-oss the packed stride is already exact.
 
 ```bash
 bash scripts/fetch_inputs.sh
-python3 -m unittest tests/test_simulate.py
-python3 scripts/simulate.py configs/qwen3-next-traceB.json data/rfc71516-window.jsonl > results/qwen3-next-traceB.jsonl
-python3 scripts/summarize_sim.py results/qwen3-next-traceB.jsonl
 python3 scripts/busiest_windows.py data/qwen_traceB_blksz_16.jsonl data/windows -k 5
-python3 scripts/simulate.py configs/qwen3-next-traceB-windows.json data/windows/*.jsonl > results/qwen3-next-traceB-windows.jsonl
-python3 scripts/summarize_sim.py --by-window results/qwen3-next-traceB-windows.jsonl
+python3 -m unittest tests/test_simulate.py
+for n in qwen3-next-traceB gemma3-27b-traceB gpt-oss-120b-traceB dsv4-like-traceB; do
+  python3 scripts/simulate.py configs/$n.json data/rfc71516-window.jsonl --jobs 8 > results/$n.jsonl
+  python3 scripts/simulate.py configs/$n-windows.json data/windows/*.jsonl --jobs 8 > results/$n-windows.jsonl
+  python3 scripts/summarize_sim.py results/$n.jsonl > results/$n.md
+  python3 scripts/summarize_sim.py --by-window results/$n-windows.jsonl > results/$n-windows.md
+done
 ```
 
 ### Modeled behavior
 
-These semantics were taken from the reference revision and checked against it (see below).
+All of the following follows the reference revision with default settings. The validation below checks it step by step.
 
-- **Scheduling.** FCFS admission runs after the running requests. Chunked prefill uses `max_num_batched_tokens`, and `max_num_seqs` caps running requests. When memory runs out, the engine preempts from the tail of the running list and recomputes.
-- **Chunk splitting.** A prefill chunk that stops before the prefill end is floored to a block boundary. A running request whose chunk floors to zero is skipped. A waiting request whose chunk floors to zero ends admission for the step. Chunks also stop at the shared-prefix junction, where the attention hit extends past the last GDN checkpoint.
-- **Prefix cache.** It is an LRU cache. Evictable entries count as free capacity. Prefix hits pin the pages they reuse. A hybrid hit needs both the attention pages and a GDN checkpoint at the same block boundary, and it is capped at prompt length − 1.
-- **GDN states.** These follow the default sparse retention (`prefix_cache_retention_interval=0`, prefill checkpoint alignment 64):
-  - One live state per running request.
-  - A new state block when a chunk crosses a block boundary. The old block is released at the next step.
-  - Each prefill chunk writes an internal checkpoint at the last block boundary strictly below its end. This is an extra block, cached when the step ends.
-  - A chunk ending on a block boundary keeps its end state cached when that state is released.
+- **Scheduling.**
+  - FCFS admission runs after the running requests.
+  - Chunked prefill uses `max_num_batched_tokens`, and `max_num_seqs` caps running requests.
+  - `scheduler_reserve_full_isl`: a new request's whole sequence must fit, with SWA demand capped at the window plus in-flight tokens.
+  - When memory runs out, the engine preempts from the tail of the running list and recomputes.
+  - Superseded GDN states and out-of-window SWA blocks are freed only when their request reaches allocation in a step.
+- **Prefix cache.**
+  - Every full block is cached, including blocks holding a request's own output tokens, which only that request can hit (after preemption).
+  - A key may have several copies.
+  - Eviction is LRU, and blocks are released group by group, highest block first, as vLLM's free queue orders them.
+  - Each group's block is a separate cache entry; a hybrid hit needs all of them.
+- **Retention.** Sparse retention (`prefix_cache_retention_interval=0`, the default) is the main mode; dense retention (`None`) is also supported.
+  - Sparse SWA caches only the window tail before the resend point, the prompt end and the shared-prefix junction.
+  - Sparse GDN caches states only on those boundaries, writes the prefill checkpoint only in the final chunk, and holds the latest decode-boundary state.
+  - Dense retention caches every full block and state.
+- **GDN.**
+  - Prefill chunks floor to block boundaries and stop at the shared-prefix junction.
+  - A state cached in the current step cannot be hit until the next step.
+- **Bounded replay (DeepSeek-V4.1 SWA).**
+  - The SWA group is not prefix cached.
+  - A hit is rewound by the window and that span is recomputed.
+  - A hit no longer than the window is dropped.
 - **Hashes.** Trace hashes are per-block content hashes, so the simulator chains them into prefix keys.
-- **Fixed-state check.** At every KV-blocked decision in the packed run, the simulator re-costs the same live pages and demand under the ideal layout.
 
 ### Not modeled
 
 - Speculative decoding.
-- `reserved_blocks` and the watermark (set to 0).
+- `reserved_blocks` for async KV loads and the watermark (set to 0).
 - DP routing.
-- Decode-state retention and partial-block caching.
-- vLLM's rule that blocks cached in the current step cannot be hit until the next step.
+- Partial-block (sub-block) prefix hits.
+- KV connectors.
 - Relocation cost.
-- GDN states are evicted as one unit, while vLLM evicts the three group blocks independently.
+- DeepSeek-V4.1 compressor-state groups.
 
-The step-time coefficients in the config are uncalibrated placeholders, so results are reported at 0.5×, 1× and 2× of them. The per-rank budgets (1 to 6 GiB) are deliberately small to put one engine under memory pressure, as in the RFC's 1.49 GiB setup. Bailian traces come from an unnamed Qwen deployment, not from a GDN model.
+The step-time coefficients are uncalibrated placeholders, so results are reported at 0.5×, 1× and 2× of them. The per-rank budgets are deliberately small to put one engine under memory pressure, as in the RFC's 1.49 GiB setup. Bailian traces come from an unnamed Qwen deployment.
 
 ### Validation against vLLM
 
-`scripts/validate_upstream.py` drives the reference `Scheduler` and `KVCacheManager` in-process. It uses the same four-group KV config, prefill checkpoint alignment 64, the same arrivals and the same step-time model. A fake runner samples one token per finished prefill or decode. The script compares every step's schedule and free-block count, plus per-request TTFT and prefix hits, with the simulator's packed layout. It needs the vLLM Python dependencies (not the compiled extensions) in `.venv`:
+`scripts/validate_upstream.py` drives the reference `Scheduler` and `KVCacheManager` in-process. Its KV groups mirror the packed layout's group counts, kinds, windows and replay flags, and it uses the same retention setting, arrivals and step-time model. A fake runner samples one token per finished prefill or decode. The script compares every step's schedule and free-block count, plus per-request TTFT and prefix hits. It needs the vLLM Python dependencies (not the compiled extensions) in `.venv`; `scripts/upstream_env.py` bypasses the CPU platform hook, which needs triton-cpu and only tunes worker settings.
 
 ```bash
 PYTHONPATH=upstream/vllm-e5515106efc2cbdd51c84a5428062c6b5db90566 \
-  .venv/bin/python scripts/validate_upstream.py configs/qwen3-next-traceB.json data/rfc71516-window.jsonl --budget-gib 1.5
+  .venv/bin/python scripts/validate_upstream.py configs/qwen3-next-traceB.json data/rfc71516-window.jsonl --budget-gib 1.5 [--dense]
 python3 scripts/summarize_validation.py results/validation/*.json
 ```
 
-[Across nine window and budget combinations](results/validation.md), the simulator's mean TTFT is within −2.9% to +1.5% of vLLM's, and p90 and p99 are within ±4.4%. Prefix hits match for 92% to 99% of requests. Without memory pressure (6 GiB), 3050 of 3054 steps match exactly in both schedule and free blocks. Under pressure, the remaining differences come from eviction order: vLLM can evict one of a checkpoint's three group blocks, while the simulator evicts the whole state.
+[All 41 checks](results/validation.md) match vLLM exactly: the same schedule and free-block count at every one of 117,411 steps, and the same TTFT and prefix hit for every request. They cover the four layouts, sparse and dense retention, the RFC window at four or five budgets per layout and the other four busiest windows, from heavy memory pressure to none.
 
-The ideal layout has no vLLM counterpart. It reuses the validated scheduling and caching code and changes only the allocation costs.
+The ideal layout has no vLLM counterpart. It reuses the validated code and changes only allocation costs.
 
-### Findings so far
+### Findings
 
-- **Live bytes.** At KV-blocked decisions, packed live bytes are about 1.15× the ideal cost of the same state. The gap is 19.4% state padding plus last-block waste in 320-token attention blocks.
-- **Fixed-state recovery is not informative here.** The median shortfall of a blocked request is about 15 MiB, while the ideal layout frees a median of 130 to 420 MiB. Almost every blocked decision would fit, so the recovery rate is close to 100% whenever memory is tight.
-- **Closed loop.** Averaged over the five busiest Trace B windows, the ideal layout lowers mean TTFT by 14% to 18% at 1× step time and by 6% to 8% at 2×, for budgets of 1 to 3 GiB per rank. 39 of 40 window-configuration pairs improve; the exception is +0.7%. Two effects add up:
-  - More requests fit when admission is KV-limited.
-  - Freed bytes keep more prefix cache. For example, at 3 GiB and 1× step time, prefix-hit tokens rise from 12% to 21%. At 4 GiB and 1× on the RFC window, admission is never KV-limited, yet mean TTFT still falls 11% because more prompts hit the cache and need less prefill.
-- **Little effect when memory is plentiful or compute is fast.** At 1.5 GiB or more with 0.5× step time, and at 6 GiB, mean TTFT differs by at most 1.5% between the layouts. Tail percentiles differ by up to 5% in either direction. At 1 GiB with 0.5× step time, the ideal layout still lowers mean TTFT by 46%, but from a small base: packed mean TTFT is 0.14 s.
+- **gpt-oss-120b is the counterexample the RFC asked for.** Its full and SWA groups have identical pages, so packing wastes nothing, and the packed and ideal runs are identical in every configuration.
+- **Short requests near saturation gain.** When admission is KV-limited for 20% to 72% of the time, the ideal pool lowers mean TTFT, averaged over the five busiest windows. Every window improves; the smallest change is shown below.
+
+  | Layout | Packed live bytes / ideal at blocked decisions | Δ mean TTFT, 1× step time | Δ mean TTFT, 2× step time | Smallest per-window change |
+  | --- | --- | --- | --- | --- |
+  | Qwen3-Next | 1.15 to 1.16 | −14% to −24% | −7% to −10% | −3.2% |
+  | Gemma 3 27B | 1.12 | −13% to −23% | −7% to −12% | −3.9% |
+  | DeepSeek-V4.1-like (illustrative) | 1.05 to 1.07 | −8% to −11% | −3% to −4% | −1.7% |
+  | gpt-oss-120b | 1.00 | 0% | 0% | 0% |
+
+- **Two effects add up.** More requests fit when admission is KV-limited, and freed bytes keep more prefix cache. For example, at 4 GiB with 1× step time, Qwen3-Next is never KV-limited, yet mean TTFT falls 8% because more prompts hit the cache.
+- **Without KV pressure, only the prefix-cache effect remains.** At 1× step time it is up to 8% (Qwen3-Next, 4 GiB) and 7% (Gemma 3, 12 GiB). At 0.5× step time with no KV-limited time, mean TTFT differs by at most 1.3%.
+- **Fixed-state recovery is not informative.** The median shortfall of a blocked request is small next to what the ideal layout frees, so nearly every blocked decision would fit, and the recovery rate is close to 100%.
 
 ## Replay inputs
 

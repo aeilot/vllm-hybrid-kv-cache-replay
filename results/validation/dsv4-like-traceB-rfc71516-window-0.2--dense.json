@@ -1,0 +1,36 @@
+{
+ "config": "dsv4-like-traceB",
+ "window": "rfc71516-window.jsonl",
+ "retention": "dense",
+ "budget_gib": 0.2,
+ "capacity_blocks": 580,
+ "ttft_upstream": {
+  "mean": 2.3155,
+  "p50": 2.208,
+  "p90": 4.7547,
+  "p99": 5.2596
+ },
+ "ttft_sim": {
+  "mean": 2.3155,
+  "p50": 2.208,
+  "p90": 4.7547,
+  "p99": 5.2596
+ },
+ "requests_same_ttft_within_1ms": 385,
+ "requests": 385,
+ "abs_ttft_diff_p50_p90_max_s": [
+  0.0,
+  0.0,
+  0.0
+ ],
+ "prefix_hit_tokens_upstream": 81792,
+ "prefix_hit_tokens_sim": 81792,
+ "requests_same_hit": 385,
+ "upstream_steps": 3370,
+ "sim_steps": 3370,
+ "steps_compared": 3370,
+ "identical_schedule_steps": 3370,
+ "identical_schedule_and_free_steps": 3370,
+ "first_divergence_step": null,
+ "first_schedule_divergence_step": null
+}

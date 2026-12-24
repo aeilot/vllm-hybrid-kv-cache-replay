@@ -84,5 +84,68 @@ class EngineTest(unittest.TestCase):
         self.assertLessEqual(blocked(e_ideal), blocked(e_packed))
 
 
+
+GROUPS_ZERO_WASTE = {"type": "attention_groups", "block_tokens": 16, "stride_bytes": 4096,
+                     "sliding_window": 128,
+                     "groups": [{"kind": "swa", "page_bytes": 4096},
+                                {"kind": "full", "page_bytes": 4096}]}
+GROUPS_WASTE = dict(GROUPS_ZERO_WASTE,
+                    groups=[{"kind": "swa", "page_bytes": 2048},
+                            {"kind": "swa", "page_bytes": 3072},
+                            {"kind": "full", "page_bytes": 4096}])
+REPLAY = {"type": "attention_groups", "block_tokens": 128, "stride_bytes": 4096,
+          "sliding_window": 128, "swa_bounded_replay": True,
+          "groups": [{"kind": "full", "page_bytes": 4096},
+                     {"kind": "swa", "page_bytes": 2048}]}
+
+
+def run_groups(model, budget_bytes, rows, sched=SCHED, check=True):
+    _, packed, ideal = S.build_layouts(model, budget_bytes)
+    out = {}
+    for layout in (packed, ideal):
+        engine = S.Engine(layout, sched, STEP, check=check)
+        done = engine.run(S.load_requests(write_trace(rows)))
+        out[layout.name] = (engine, {r.rid: r for r in done})
+    return out
+
+
+class GroupLayoutTest(unittest.TestCase):
+    def rows(self, count=40, gap=0.005, prompt=700):
+        shared = list(range(30))
+        return [(i * gap, prompt, 30, shared + [5000 + 100 * i + k for k in range(20)])
+                for i in range(count)]
+
+    def test_zero_waste_layouts_are_identical(self):
+        out = run_groups(GROUPS_ZERO_WASTE, 150 * 4096, self.rows())
+        (_, a), (_, b) = out["packed"], out["ideal_shared_bytes"]
+        self.assertTrue(any(not d["fits"] for d in out["packed"][0].decisions))
+        for rid in a:
+            self.assertEqual(a[rid].first_token, b[rid].first_token)
+
+    def test_swa_ledger_and_retirement(self):
+        for model in (GROUPS_ZERO_WASTE, GROUPS_WASTE):
+            for retention in (0, None):
+                sched = dict(SCHED, prefix_cache_retention_interval=retention)
+                out = run_groups(model, 700 * 4096, self.rows(prompt=900), sched)
+                for engine, done in out.values():
+                    self.assertEqual(len(done), 40)
+                    self.assertEqual(engine.pool.live, 0)
+
+    def test_waste_layout_admits_at_least_as_much(self):
+        out = run_groups(GROUPS_WASTE, 500 * 4096, self.rows(), check=False)
+        blocked = {k: sum(not d["fits"] for d in e.decisions) for k, (e, _) in out.items()}
+        self.assertLessEqual(blocked["ideal_shared_bytes"], blocked["packed"])
+
+    def test_bounded_replay_rewinds_by_the_window(self):
+        hashes = list(range(40))   # 640-token prompt, 5 blocks of 128
+        rows = [(0.0, 640, 4, hashes), (5.0, 640, 4, hashes), (10.0, 200, 4, hashes[:13])]
+        out = run_groups(REPLAY, 400 * 4096, rows)
+        _, done = out["packed"]
+        # Hit 512 (capped at prompt - 1, block aligned), rewound by 128.
+        self.assertEqual(done["1"].hit_tokens, 384)
+        # A hit no longer than the window is dropped entirely.
+        self.assertEqual(done["2"].hit_tokens, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

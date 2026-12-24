@@ -1,0 +1,36 @@
+{
+ "config": "qwen3-next-traceB",
+ "window": "traceB-w4-6532.548.jsonl",
+ "retention": "sparse",
+ "budget_gib": 1.5,
+ "capacity_blocks": 408,
+ "ttft_upstream": {
+  "mean": 4.3038,
+  "p50": 3.6733,
+  "p90": 9.1052,
+  "p99": 9.4585
+ },
+ "ttft_sim": {
+  "mean": 4.3038,
+  "p50": 3.6733,
+  "p90": 9.1052,
+  "p99": 9.4585
+ },
+ "requests_same_ttft_within_1ms": 368,
+ "requests": 368,
+ "abs_ttft_diff_p50_p90_max_s": [
+  0.0,
+  0.0,
+  0.0
+ ],
+ "prefix_hit_tokens_upstream": 31040,
+ "prefix_hit_tokens_sim": 31040,
+ "requests_same_hit": 368,
+ "upstream_steps": 1683,
+ "sim_steps": 1683,
+ "steps_compared": 1683,
+ "identical_schedule_steps": 1683,
+ "identical_schedule_and_free_steps": 1683,
+ "first_divergence_step": null,
+ "first_schedule_divergence_step": null
+}

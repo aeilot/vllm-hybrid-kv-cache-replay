@@ -1,0 +1,47 @@
+{
+  "description": "Robustness: five busiest Trace B windows. openai_gpt-oss-120b (vLLM planner groups, TP=4, BF16, block-outermost layout) on Bailian Trace B. Step-time coefficients are the same uncalibrated placeholders as the Qwen3-Next runs.",
+  "model": {
+    "type": "attention_groups",
+    "block_tokens": 16,
+    "stride_bytes": 147456,
+    "sliding_window": 128,
+    "groups": [
+      {
+        "kind": "swa",
+        "layers": 18,
+        "page_bytes": 147456
+      },
+      {
+        "kind": "full",
+        "layers": 18,
+        "page_bytes": 147456
+      }
+    ]
+  },
+  "scheduler": {
+    "max_num_seqs": 128,
+    "max_num_batched_tokens": 4096,
+    "watermark": 0.0
+  },
+  "step_time": {
+    "base_s": 0.008,
+    "per_prefill_token_s": 3.5e-05,
+    "per_decode_seq_s": 6e-05,
+    "per_context_token_s": 0.0
+  },
+  "sweep": {
+    "budget_gib": [
+      0.5,
+      1
+    ],
+    "step_time_scale": [
+      1.0,
+      2.0
+    ],
+    "ideal_ckpt_tokens": [
+      null
+    ],
+    "seeds": 3
+  },
+  "jitter_s": 0.001
+}

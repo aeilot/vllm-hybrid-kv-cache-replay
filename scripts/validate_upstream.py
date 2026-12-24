@@ -1,9 +1,9 @@
 """Step-by-step differential check of simulate.py's packed engine against vLLM.
 
-Drives the real v1 `Scheduler` (reference revision under upstream/) with a
-Qwen3-Next-shaped KV config: one full-attention group and three GDN groups
-sharing one block pool, prefix caching on, GDN prefill checkpoints with the
-Triton alignment (64). A fake model runner samples one token per finished
+Drives the real v1 `Scheduler` (reference revision under upstream/) with KV
+groups that mirror the packed layout: full-attention, sliding-window and GDN
+groups sharing one block pool, prefix caching on, GDN prefill checkpoints with
+the Triton alignment (64). A fake model runner samples one token per finished
 prefill or decode. The simulator replays the same arrivals with the same
 step-time model, and the two step logs are compared.
 
@@ -14,39 +14,26 @@ Run with the venv and upstream on PYTHONPATH:
 import argparse
 import json
 import logging
-import os
 import sys
 from pathlib import Path
 
-# The stand-in HF config has a short context; only scheduler fields are read.
-os.environ.setdefault("VLLM_ALLOW_LONG_MAX_MODEL_LEN", "1")
-os.environ.setdefault("VLLM_TARGET_DEVICE", "cpu")
-
-import torch  # noqa: E402
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import upstream_env  # noqa: E402,F401  (must precede vllm imports)
 import simulate as S  # noqa: E402
 
-from vllm.config import (  # noqa: E402
-    CacheConfig, ModelConfig, ParallelConfig, SchedulerConfig, VllmConfig)
+import torch  # noqa: E402
 from vllm.sampling_params import SamplingParams  # noqa: E402
 from vllm.utils.hashing import sha256  # noqa: E402
 from vllm.v1.core.kv_cache_utils import (  # noqa: E402
     get_request_block_hasher, init_none_hash)
 from vllm.v1.core.sched.scheduler import Scheduler  # noqa: E402
 from vllm.v1.core.single_type_kv_cache_manager import (  # noqa: E402
-    FullAttentionManager, MambaManager)
+    FullAttentionManager, MambaManager, SlidingWindowManager)
 from vllm.v1.kv_cache_interface import (  # noqa: E402
     AttentionSpec, KVCacheConfig, KVCacheGroup, MambaSpec)
 from vllm.v1.outputs import ModelRunnerOutput  # noqa: E402
 from vllm.v1.request import Request  # noqa: E402
 from vllm.v1.structured_output import StructuredOutputManager  # noqa: E402
-
-from vllm.platforms import current_platform  # noqa: E402
-
-# The CPU platform hook requires triton-cpu and only tunes worker settings; the
-# scheduler and KV manager under test do not depend on it.
-type(current_platform).check_and_update_config = classmethod(lambda cls, cfg: None)
 
 GDN_CHECKPOINT_ALIGNMENT = 64   # FLA_CHUNK_SIZE, Triton GDN prefill on CUDA
 
@@ -56,24 +43,21 @@ def group(name, layer_config):
 
 
 def build_scheduler(layout, sched, model_name):
+    """vLLM Scheduler whose KV groups mirror the packed layout's group counts."""
     B = layout.block_tokens
-    max_len = 131072
-    model_config = ModelConfig(model=model_name, dtype="float16", seed=0,
-                               skip_tokenizer_init=True, max_model_len=max_len)
-    scheduler_config = SchedulerConfig(
-        max_num_seqs=sched["max_num_seqs"],
+    vllm_config = upstream_env.make_vllm_config(
+        B, max_num_seqs=sched["max_num_seqs"],
         max_num_batched_tokens=sched["max_num_batched_tokens"],
-        max_model_len=max_len, enable_chunked_prefill=True,
-        is_encoder_decoder=False, watermark=sched.get("watermark", 0.0))
-    cache_config = CacheConfig(block_size=B, gpu_memory_utilization=0.9,
-                               cache_dtype="auto", enable_prefix_caching=True)
-    cache_config.mamba_block_size = B
-    vllm_config = VllmConfig(scheduler_config=scheduler_config,
-                             model_config=model_config, cache_config=cache_config,
-                             parallel_config=ParallelConfig())
-    attn = FullAttentionManager.layer_config(
-        AttentionSpec(block_size=B, num_kv_heads=1, head_size=1, dtype=torch.float32))
-    groups = [group("attn", attn)]
+        watermark=sched.get("watermark", 0.0), model=model_name)
+    spec = AttentionSpec(block_size=B, num_kv_heads=1, head_size=1, dtype=torch.float32)
+    groups = [group(f"attn{i}", FullAttentionManager.layer_config(spec))
+              for i in range(layout.attn_cost)]
+    groups += [group(f"swa{i}", SlidingWindowManager.layer_config(
+                   spec, sliding_window=layout.swa_window,
+                   bounded_replay=layout.swa_replay))
+               for i in range(layout.swa_cost)]
+    if layout.state_cost:
+        vllm_config.cache_config.mamba_block_size = B
     for i in range(layout.state_cost):
         groups.append(group(f"gdn{i}", MambaManager.layer_config(
             MambaSpec(block_size=B, shapes=((1, 1),), dtypes=(torch.float32,)),
@@ -81,9 +65,14 @@ def build_scheduler(layout, sched, model_name):
             num_prefill_checkpoint_blocks=1,
             prefill_checkpoint_alignment=GDN_CHECKPOINT_ALIGNMENT)))
     num_blocks = layout.capacity + 1          # + null block
+    # The engine copies the retention setting from the cache config (default 0,
+    # sparse); a bare KVCacheConfig would default to dense (None).
+    retention = sched.get("prefix_cache_retention_interval", 0)
+    vllm_config.cache_config.prefix_cache_retention_interval = retention
     kv_cache_config = KVCacheConfig(num_blocks=num_blocks, kv_cache_tensors=[],
-                                    kv_cache_groups=groups)
-    cache_config.num_gpu_blocks = num_blocks
+                                    kv_cache_groups=groups,
+                                    prefix_cache_retention_interval=retention)
+    vllm_config.cache_config.num_gpu_blocks = num_blocks
     return Scheduler(vllm_config=vllm_config, kv_cache_config=kv_cache_config,
                      block_size=B, collect_stats=False,
                      structured_output_manager=StructuredOutputManager(vllm_config))
@@ -231,13 +220,20 @@ def main():
     parser.add_argument("--model", default="facebook/opt-125m",
                         help="any small HF config; only its scheduler-facing fields are read")
     parser.add_argument("--show", type=int, default=3, help="divergent steps to print")
+    parser.add_argument("--dense", action="store_true",
+                        help="dense prefix-cache retention (interval None) instead of "
+                             "the default sparse retention (0)")
     args = parser.parse_args()
     logging.disable(logging.WARNING)
     config = json.loads(args.config.read_text())
+    if args.dense:
+        config["scheduler"] = dict(config["scheduler"], prefix_cache_retention_interval=None)
     _, packed, _ = S.build_layouts(config["model"], int(args.budget_gib * S.GIB))
     up, up_ttft, up_hits = upstream_run(args.window, packed, config, args.model)
     sim, sim_ttft, sim_hits = sim_run(args.window, packed, config)
-    print(json.dumps({"window": args.window.name, "budget_gib": args.budget_gib,
+    print(json.dumps({"config": args.config.stem, "window": args.window.name,
+                      "retention": "dense" if args.dense else "sparse",
+                      "budget_gib": args.budget_gib,
                       "capacity_blocks": packed.capacity,
                       **request_level(up_ttft, up_hits, sim_ttft, sim_hits),
                       **compare(up, sim, packed, args.show)}, indent=1))

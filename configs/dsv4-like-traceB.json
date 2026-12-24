@@ -1,0 +1,53 @@
+{
+  "description": "Illustrative DeepSeek-V4.1-like layout on Bailian Trace B: one compressed-history group whose page sets the 360.625 KiB slot and one bounded-replay SWA group of 256 KiB (the two sizes quoted in RFC #71516), 128-token blocks, a 128-token window. The real Ascend group list is not public; compressor-state groups are not modeled.",
+  "model": {
+    "type": "attention_groups",
+    "block_tokens": 128,
+    "stride_bytes": 369280,
+    "sliding_window": 128,
+    "swa_bounded_replay": true,
+    "groups": [
+      {
+        "kind": "full",
+        "page_bytes": 369280,
+        "note": "compressed history (stride-defining)"
+      },
+      {
+        "kind": "swa",
+        "page_bytes": 262144,
+        "note": "sliding window, bounded replay"
+      }
+    ]
+  },
+  "scheduler": {
+    "max_num_seqs": 128,
+    "max_num_batched_tokens": 4096,
+    "watermark": 0.0
+  },
+  "step_time": {
+    "base_s": 0.008,
+    "per_prefill_token_s": 3.5e-05,
+    "per_decode_seq_s": 6e-05,
+    "per_context_token_s": 0.0
+  },
+  "sweep": {
+    "budget_gib": [
+      0.15,
+      0.2,
+      0.25,
+      0.3,
+      0.4,
+      0.5
+    ],
+    "step_time_scale": [
+      0.5,
+      1.0,
+      2.0
+    ],
+    "ideal_ckpt_tokens": [
+      null
+    ],
+    "seeds": 10
+  },
+  "jitter_s": 0.001
+}

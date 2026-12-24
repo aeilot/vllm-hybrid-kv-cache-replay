@@ -1,0 +1,36 @@
+{
+ "config": "dsv4-like-traceB",
+ "window": "traceB-w2-5039.783.jsonl",
+ "retention": "sparse",
+ "budget_gib": 0.2,
+ "capacity_blocks": 580,
+ "ttft_upstream": {
+  "mean": 2.5979,
+  "p50": 2.7358,
+  "p90": 4.5381,
+  "p99": 5.1818
+ },
+ "ttft_sim": {
+  "mean": 2.5979,
+  "p50": 2.7358,
+  "p90": 4.5381,
+  "p99": 5.1818
+ },
+ "requests_same_ttft_within_1ms": 378,
+ "requests": 378,
+ "abs_ttft_diff_p50_p90_max_s": [
+  0.0,
+  0.0,
+  0.0
+ ],
+ "prefix_hit_tokens_upstream": 60928,
+ "prefix_hit_tokens_sim": 60928,
+ "requests_same_hit": 378,
+ "upstream_steps": 2418,
+ "sim_steps": 2418,
+ "steps_compared": 2418,
+ "identical_schedule_steps": 2418,
+ "identical_schedule_and_free_steps": 2418,
+ "first_divergence_step": null,
+ "first_schedule_divergence_step": null
+}

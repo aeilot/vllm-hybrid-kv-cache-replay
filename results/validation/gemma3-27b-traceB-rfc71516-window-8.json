@@ -1,0 +1,36 @@
+{
+ "config": "gemma3-27b-traceB",
+ "window": "rfc71516-window.jsonl",
+ "retention": "sparse",
+ "budget_gib": 8.0,
+ "capacity_blocks": 26213,
+ "ttft_upstream": {
+  "mean": 1.5184,
+  "p50": 1.2077,
+  "p90": 3.5789,
+  "p99": 4.2694
+ },
+ "ttft_sim": {
+  "mean": 1.5184,
+  "p50": 1.2077,
+  "p90": 3.5789,
+  "p99": 4.2694
+ },
+ "requests_same_ttft_within_1ms": 385,
+ "requests": 385,
+ "abs_ttft_diff_p50_p90_max_s": [
+  0.0,
+  0.0,
+  0.0
+ ],
+ "prefix_hit_tokens_upstream": 65968,
+ "prefix_hit_tokens_sim": 65968,
+ "requests_same_hit": 385,
+ "upstream_steps": 3195,
+ "sim_steps": 3195,
+ "steps_compared": 3195,
+ "identical_schedule_steps": 3195,
+ "identical_schedule_and_free_steps": 3195,
+ "first_divergence_step": null,
+ "first_schedule_divergence_step": null
+}

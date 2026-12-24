@@ -1,11 +1,43 @@
-| window | KV budget/rank | vLLM TTFT mean | simulator | error mean / p90 / p99 | median per-request \|Δ TTFT\| | requests with equal prefix hit | steps with identical schedule and free blocks |
-|---|---|---|---|---|---|---|---|
-| rfc71516-window | 1 GiB | 5.151 s | 5.007 s | -2.8% / -3.7% / -4.4% | 112 ms | 371/385 | 2491/3671 |
-| rfc71516-window | 1.5 GiB | 3.356 s | 3.314 s | -1.2% / -2.4% / -2.6% | 28 ms | 368/385 | 2740/3369 |
-| rfc71516-window | 2 GiB | 2.458 s | 2.387 s | -2.9% / -4.0% / -3.1% | 57 ms | 366/385 | 2545/3211 |
-| rfc71516-window | 3 GiB | 1.361 s | 1.372 s | +0.8% / +1.4% / +1.7% | 10 ms | 369/385 | 2754/3078 |
-| rfc71516-window | 6 GiB | 0.721 s | 0.711 s | -1.5% / -4.1% / -2.0% | 0 ms | 383/385 | 3050/3054 |
-| traceB-w2-5039.783 | 1.5 GiB | 2.972 s | 2.945 s | -0.9% / -2.3% / +0.1% | 32 ms | 355/378 | 1635/2374 |
-| traceB-w3-3642.057 | 1.5 GiB | 1.360 s | 1.322 s | -2.8% / -2.5% / -2.0% | 30 ms | 356/370 | 834/1219 |
-| traceB-w4-6532.548 | 1.5 GiB | 3.990 s | 3.925 s | -1.6% / -2.1% / -2.4% | 67 ms | 345/368 | 930/1677 |
-| traceB-w5-5106.553 | 1.5 GiB | 3.138 s | 3.186 s | +1.5% / +0.3% / +0.8% | 49 ms | 345/368 | 1965/2670 |
+| model config | retention | window | KV budget/rank | vLLM TTFT mean | simulator | error mean / p90 / p99 | median per-request \|Δ TTFT\| | requests with equal prefix hit | steps with identical schedule and free blocks |
+|---|---|---|---|---|---|---|---|---|---|
+| dsv4-like-traceB | dense | rfc71516-window | 0.2 GiB | 2.316 s | 2.316 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3370/3370 |
+| dsv4-like-traceB | dense | rfc71516-window | 1 GiB | 0.496 s | 0.496 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3061/3061 |
+| dsv4-like-traceB | sparse | rfc71516-window | 0.15 GiB | 3.526 s | 3.526 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3604/3604 |
+| dsv4-like-traceB | sparse | rfc71516-window | 0.2 GiB | 2.316 s | 2.316 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3370/3370 |
+| dsv4-like-traceB | sparse | rfc71516-window | 0.25 GiB | 1.612 s | 1.612 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3233/3233 |
+| dsv4-like-traceB | sparse | rfc71516-window | 0.5 GiB | 0.546 s | 0.546 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3061/3061 |
+| dsv4-like-traceB | sparse | rfc71516-window | 1 GiB | 0.496 s | 0.496 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3061/3061 |
+| dsv4-like-traceB | sparse | traceB-w2-5039.783 | 0.2 GiB | 2.598 s | 2.598 s | +0.0% / +0.0% / +0.0% | 0 ms | 378/378 | 2418/2418 |
+| dsv4-like-traceB | sparse | traceB-w3-3642.057 | 0.2 GiB | 0.829 s | 0.829 s | +0.0% / +0.0% / +0.0% | 0 ms | 370/370 | 1224/1224 |
+| dsv4-like-traceB | sparse | traceB-w4-6532.548 | 0.2 GiB | 3.726 s | 3.726 s | +0.0% / +0.0% / +0.0% | 0 ms | 368/368 | 1683/1683 |
+| dsv4-like-traceB | sparse | traceB-w5-5106.553 | 0.2 GiB | 2.528 s | 2.528 s | +0.0% / +0.0% / +0.0% | 0 ms | 368/368 | 2705/2705 |
+| gemma3-27b-traceB | dense | rfc71516-window | 4 GiB | 4.910 s | 4.910 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3744/3744 |
+| gemma3-27b-traceB | dense | rfc71516-window | 16 GiB | 0.263 s | 0.263 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3109/3109 |
+| gemma3-27b-traceB | sparse | rfc71516-window | 2 GiB | 11.660 s | 11.660 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 4916/4916 |
+| gemma3-27b-traceB | sparse | rfc71516-window | 4 GiB | 5.068 s | 5.068 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3748/3748 |
+| gemma3-27b-traceB | sparse | rfc71516-window | 8 GiB | 1.518 s | 1.518 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3195/3195 |
+| gemma3-27b-traceB | sparse | rfc71516-window | 16 GiB | 0.296 s | 0.296 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3079/3079 |
+| gemma3-27b-traceB | sparse | traceB-w2-5039.783 | 4 GiB | 3.898 s | 3.898 s | +0.0% / +0.0% / +0.0% | 0 ms | 378/378 | 2618/2618 |
+| gemma3-27b-traceB | sparse | traceB-w3-3642.057 | 4 GiB | 2.228 s | 2.228 s | +0.0% / +0.0% / +0.0% | 0 ms | 370/370 | 1389/1389 |
+| gemma3-27b-traceB | sparse | traceB-w4-6532.548 | 4 GiB | 5.434 s | 5.434 s | +0.0% / +0.0% / +0.0% | 0 ms | 368/368 | 1742/1742 |
+| gemma3-27b-traceB | sparse | traceB-w5-5106.553 | 4 GiB | 4.489 s | 4.489 s | +0.0% / +0.0% / +0.0% | 0 ms | 368/368 | 2928/2928 |
+| gpt-oss-120b-traceB | dense | rfc71516-window | 0.5 GiB | 4.102 s | 4.102 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3617/3617 |
+| gpt-oss-120b-traceB | dense | rfc71516-window | 4 GiB | 0.194 s | 0.194 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3124/3124 |
+| gpt-oss-120b-traceB | sparse | rfc71516-window | 0.5 GiB | 3.902 s | 3.902 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3598/3598 |
+| gpt-oss-120b-traceB | sparse | rfc71516-window | 1 GiB | 1.458 s | 1.458 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3156/3156 |
+| gpt-oss-120b-traceB | sparse | rfc71516-window | 4 GiB | 0.297 s | 0.297 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3065/3065 |
+| gpt-oss-120b-traceB | sparse | traceB-w2-5039.783 | 0.5 GiB | 3.509 s | 3.509 s | +0.0% / +0.0% / +0.0% | 0 ms | 378/378 | 2532/2532 |
+| gpt-oss-120b-traceB | sparse | traceB-w3-3642.057 | 0.5 GiB | 1.426 s | 1.426 s | +0.0% / +0.0% / +0.0% | 0 ms | 370/370 | 1288/1288 |
+| gpt-oss-120b-traceB | sparse | traceB-w4-6532.548 | 0.5 GiB | 5.302 s | 5.302 s | +0.0% / +0.0% / +0.0% | 0 ms | 368/368 | 1789/1789 |
+| gpt-oss-120b-traceB | sparse | traceB-w5-5106.553 | 0.5 GiB | 3.813 s | 3.813 s | +0.0% / +0.0% / +0.0% | 0 ms | 368/368 | 2812/2812 |
+| qwen3-next-traceB | dense | rfc71516-window | 1.5 GiB | 3.356 s | 3.356 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3369/3369 |
+| qwen3-next-traceB | dense | rfc71516-window | 6 GiB | 0.721 s | 0.721 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3054/3054 |
+| qwen3-next-traceB | sparse | rfc71516-window | 1 GiB | 6.063 s | 6.063 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3810/3810 |
+| qwen3-next-traceB | sparse | rfc71516-window | 1.5 GiB | 3.983 s | 3.983 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3448/3448 |
+| qwen3-next-traceB | sparse | rfc71516-window | 2 GiB | 2.738 s | 2.738 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3275/3275 |
+| qwen3-next-traceB | sparse | rfc71516-window | 3 GiB | 1.629 s | 1.629 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3114/3114 |
+| qwen3-next-traceB | sparse | rfc71516-window | 6 GiB | 0.717 s | 0.717 s | +0.0% / +0.0% / +0.0% | 0 ms | 385/385 | 3054/3054 |
+| qwen3-next-traceB | sparse | traceB-w2-5039.783 | 1.5 GiB | 3.320 s | 3.320 s | +0.0% / +0.0% / +0.0% | 0 ms | 378/378 | 2412/2412 |
+| qwen3-next-traceB | sparse | traceB-w3-3642.057 | 1.5 GiB | 1.536 s | 1.536 s | +0.0% / +0.0% / +0.0% | 0 ms | 370/370 | 1239/1239 |
+| qwen3-next-traceB | sparse | traceB-w4-6532.548 | 1.5 GiB | 4.304 s | 4.304 s | +0.0% / +0.0% / +0.0% | 0 ms | 368/368 | 1683/1683 |
+| qwen3-next-traceB | sparse | traceB-w5-5106.553 | 1.5 GiB | 3.539 s | 3.539 s | +0.0% / +0.0% / -0.0% | 0 ms | 368/368 | 2714/2714 |

@@ -1,0 +1,36 @@
+{
+ "config": "gpt-oss-120b-traceB",
+ "window": "rfc71516-window.jsonl",
+ "retention": "sparse",
+ "budget_gib": 0.5,
+ "capacity_blocks": 3639,
+ "ttft_upstream": {
+  "mean": 3.9022,
+  "p50": 4.0263,
+  "p90": 7.6816,
+  "p99": 8.4835
+ },
+ "ttft_sim": {
+  "mean": 3.9022,
+  "p50": 4.0263,
+  "p90": 7.6816,
+  "p99": 8.4835
+ },
+ "requests_same_ttft_within_1ms": 385,
+ "requests": 385,
+ "abs_ttft_diff_p50_p90_max_s": [
+  0.0,
+  0.0,
+  0.0
+ ],
+ "prefix_hit_tokens_upstream": 46288,
+ "prefix_hit_tokens_sim": 46288,
+ "requests_same_hit": 385,
+ "upstream_steps": 3598,
+ "sim_steps": 3598,
+ "steps_compared": 3598,
+ "identical_schedule_steps": 3598,
+ "identical_schedule_and_free_steps": 3598,
+ "first_divergence_step": null,
+ "first_schedule_divergence_step": null
+}
