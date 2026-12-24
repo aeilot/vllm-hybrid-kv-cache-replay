@@ -1,0 +1,8 @@
+{
+  "source_sha256": "68e3f98e2d601d60d0abf4b89bc8a3654372abab7b1cde6373a13d0054379d59",
+  "warmup_start_s": "3711.948",
+  "measurement_start_s": "3713.948",
+  "measurement_end_exclusive_s": "3723.948",
+  "warmup_requests": 54,
+  "measured_requests": 385
+}

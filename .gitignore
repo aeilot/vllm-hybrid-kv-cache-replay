@@ -1,0 +1,8 @@
+/upstream/
+/data/
+/.venv/
+/results/local/
+__pycache__/
+/.agents/
+/.codex/
+/.aws/

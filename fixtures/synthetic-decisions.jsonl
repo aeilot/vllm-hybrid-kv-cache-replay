@@ -1,0 +1,5 @@
+{"request_id":"warmup","timestamp_s":0,"warmup":true,"baseline_kv_blocked":false,"ranks":{"0":{"live":{},"demand":{"history":1,"state":1}}}}
+{"request_id":"a","timestamp_s":2,"warmup":false,"baseline_kv_blocked":true,"ranks":{"0":{"live":{"history":1,"state":2},"demand":{"state":1}}}}
+{"request_id":"a","timestamp_s":3,"warmup":false,"baseline_kv_blocked":true,"ranks":{"0":{"live":{"history":1,"state":2},"demand":{"state":2}}}}
+{"request_id":"b","timestamp_s":4,"warmup":false,"baseline_kv_blocked":true,"ranks":{"0":{"live":{"history":2,"state":1},"demand":{"history":2}}}}
+{"request_id":"a","timestamp_s":5,"warmup":false,"baseline_kv_blocked":false,"ranks":{"0":{"live":{"history":1},"demand":{"state":2}}}}

@@ -1,0 +1,12 @@
+{
+  "input_kind": "synthetic",
+  "group_bytes": {"history": 368640, "state": 262144},
+  "packed_stride_bytes": 369280,
+  "optimized_stride_bytes": 368640,
+  "ranks": {
+    "0": {
+      "budget_bytes": 1843200,
+      "reserved_bytes": {"packed": 369280, "optimized_fixed": 368640, "ideal_shared_bytes": 368640}
+    }
+  }
+}

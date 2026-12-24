@@ -1,0 +1,153 @@
+{
+  "input_kind": "synthetic",
+  "measured_decisions": 4,
+  "baseline_blocked_decisions": 3,
+  "baseline_blocked_requests": 2,
+  "alternatives": {
+    "optimized_fixed": {
+      "recoverable_decisions": 1,
+      "recoverable_requests": 1,
+      "recovery_rate": 0.3333333333333333
+    },
+    "ideal_shared_bytes": {
+      "recoverable_decisions": 2,
+      "recoverable_requests": 1,
+      "recovery_rate": 0.6666666666666666
+    }
+  },
+  "peak_live_bytes_by_rank_layout_group_at_measured_decisions": {
+    "0": {
+      "packed": {
+        "history": 738560,
+        "state": 738560
+      },
+      "optimized_fixed": {
+        "history": 737280,
+        "state": 737280
+      },
+      "ideal_shared_bytes": {
+        "history": 737280,
+        "state": 524288
+      }
+    }
+  },
+  "blocked_decisions": [
+    {
+      "request_id": "a",
+      "timestamp_s": 2,
+      "fits": {
+        "packed": false,
+        "optimized_fixed": true,
+        "ideal_shared_bytes": true
+      },
+      "memory_by_rank": {
+        "0": {
+          "packed": {
+            "live_group_bytes": 1107840,
+            "required_bytes": 369280,
+            "shortfall_bytes": 3200
+          },
+          "optimized_fixed": {
+            "live_group_bytes": 1105920,
+            "required_bytes": 368640,
+            "shortfall_bytes": 0
+          },
+          "ideal_shared_bytes": {
+            "live_group_bytes": 892928,
+            "required_bytes": 262144,
+            "shortfall_bytes": 0
+          }
+        }
+      },
+      "group_counts_by_rank": {
+        "0": {
+          "live": {
+            "history": 1,
+            "state": 2
+          },
+          "demand": {
+            "state": 1
+          }
+        }
+      }
+    },
+    {
+      "request_id": "a",
+      "timestamp_s": 3,
+      "fits": {
+        "packed": false,
+        "optimized_fixed": false,
+        "ideal_shared_bytes": true
+      },
+      "memory_by_rank": {
+        "0": {
+          "packed": {
+            "live_group_bytes": 1107840,
+            "required_bytes": 738560,
+            "shortfall_bytes": 372480
+          },
+          "optimized_fixed": {
+            "live_group_bytes": 1105920,
+            "required_bytes": 737280,
+            "shortfall_bytes": 368640
+          },
+          "ideal_shared_bytes": {
+            "live_group_bytes": 892928,
+            "required_bytes": 524288,
+            "shortfall_bytes": 0
+          }
+        }
+      },
+      "group_counts_by_rank": {
+        "0": {
+          "live": {
+            "history": 1,
+            "state": 2
+          },
+          "demand": {
+            "state": 2
+          }
+        }
+      }
+    },
+    {
+      "request_id": "b",
+      "timestamp_s": 4,
+      "fits": {
+        "packed": false,
+        "optimized_fixed": false,
+        "ideal_shared_bytes": false
+      },
+      "memory_by_rank": {
+        "0": {
+          "packed": {
+            "live_group_bytes": 1107840,
+            "required_bytes": 738560,
+            "shortfall_bytes": 372480
+          },
+          "optimized_fixed": {
+            "live_group_bytes": 1105920,
+            "required_bytes": 737280,
+            "shortfall_bytes": 368640
+          },
+          "ideal_shared_bytes": {
+            "live_group_bytes": 999424,
+            "required_bytes": 737280,
+            "shortfall_bytes": 262144
+          }
+        }
+      },
+      "group_counts_by_rank": {
+        "0": {
+          "live": {
+            "history": 2,
+            "state": 1
+          },
+          "demand": {
+            "history": 2
+          }
+        }
+      }
+    }
+  ]
+}
