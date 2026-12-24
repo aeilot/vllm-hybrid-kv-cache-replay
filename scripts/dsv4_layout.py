@@ -7,7 +7,7 @@ generation, then runs its grouping (`group_cache_specs`) and slot placement
 unpadded pages, and the scheduler groups with their bytes per block: the input
 simulate.py needs. Draft (MTP/DSpark) layers are left out.
 
-  PYTHONPATH=upstream/vllm-<rev>:upstream/vllm-ascend .venv/bin/python \
+  PYTHONPATH=upstream/vllm-<rev>:upstream/vllm-ascend-<ascend-rev> .venv/bin/python \
       scripts/dsv4_layout.py data/hf-dsv4/deepseek-v4.1-flash.json --device A3 --block-size 128
 """
 import argparse
