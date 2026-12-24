@@ -2,6 +2,7 @@
 # Usage: fetch_inputs.sh [--all]
 #   default: vLLM reference revision + Bailian Trace B and the RFC window
 #   --all:   also the other Bailian traces and Mooncake FAST25 traces in data/traces/
+#            and the HF configs static_layouts.py reads in data/hf/
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
@@ -46,4 +47,11 @@ for entry in "${extra[@]}"; do
         mv -- "$scratch/$name" "data/traces/$name"
     fi
     echo "$sha  data/traces/$name" | sha256sum --quiet -c -
+done
+
+# HF configs for scripts/static_layouts.py (ungated mirrors).
+mkdir -p data/hf
+for model in openai/gpt-oss-120b unsloth/gemma-3-27b-it; do
+    out="data/hf/${model//\//_}.json"
+    [[ -f $out ]] || curl -fLsS --retry 2 -o "$out" "https://huggingface.co/$model/resolve/main/config.json"
 done

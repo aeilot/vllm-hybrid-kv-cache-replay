@@ -26,7 +26,7 @@ The fetch script extracts the RFC's [vLLM reference revision](https://github.com
 | Packed vs ideal, RFC window, 10 seeds | [Qwen3-Next](results/qwen3-next-traceB.md), [Gemma 3](results/gemma3-27b-traceB.md), [gpt-oss](results/gpt-oss-120b-traceB.md), [DeepSeek-V4.1-like](results/dsv4-like-traceB.md) |
 | Packed vs ideal, five busiest windows, 3 seeds | [Qwen3-Next](results/qwen3-next-traceB-windows.md), [Gemma 3](results/gemma3-27b-traceB-windows.md), [gpt-oss](results/gpt-oss-120b-traceB-windows.md), [DeepSeek-V4.1-like](results/dsv4-like-traceB-windows.md) |
 
-`bash scripts/fetch_inputs.sh --all` also downloads Bailian Trace A, Coder and Thinking and the Mooncake FAST25 traces into `data/traces/` and checks their SHA-256. The Bailian stats use the Qwen3-Next TP=4 layout (`--tp 4 --kernel-multiple 64`); the Mooncake stats use the script defaults. Their prefix-hit figures assume an unbounded cache and are upper bounds.
+`bash scripts/fetch_inputs.sh --all` also downloads Bailian Trace A, Coder and Thinking and the Mooncake FAST25 traces into `data/traces/` (checking their SHA-256), and the gpt-oss-120b and Gemma 3 HF configs into `data/hf/` for `scripts/static_layouts.py`. The Bailian stats use the Qwen3-Next TP=4 layout (`--tp 4 --kernel-multiple 64`); the Mooncake stats use the script defaults. Their prefix-hit figures assume an unbounded cache and are upper bounds.
 
 ## Scheduler simulation on Trace B
 
