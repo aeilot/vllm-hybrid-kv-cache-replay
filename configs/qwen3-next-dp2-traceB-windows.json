@@ -1,0 +1,41 @@
+{
+  "description": "Robustness: five busiest Trace B windows. Qwen3-Next-80B-A3B, BF16, TP=4, one engine, Bailian Trace B RFC window. Step-time coefficients are uncalibrated placeholders; results are reported across step_time_scale. DP=2 variant: rows routed by trace_row_id % 2 (as in the RFC reporters' run), each DP engine replayed separately with its own cache and budget.",
+  "model": {
+    "tp": 4,
+    "kernel_block_multiple": 64,
+    "attn_layers": 12,
+    "gdn_layers": 36,
+    "group_layers": 12
+  },
+  "scheduler": {
+    "max_num_seqs": 128,
+    "max_num_batched_tokens": 4096,
+    "watermark": 0.0
+  },
+  "step_time": {
+    "base_s": 0.008,
+    "per_prefill_token_s": 3.5e-05,
+    "per_decode_seq_s": 6e-05,
+    "per_context_token_s": 0.0
+  },
+  "sweep": {
+    "budget_gib": [
+      0.5,
+      1.0,
+      1.49,
+      1.5,
+      2.0,
+      3.0
+    ],
+    "step_time_scale": [
+      1.0,
+      2.0
+    ],
+    "ideal_ckpt_tokens": [
+      null
+    ],
+    "seeds": 3,
+    "dp_size": 2
+  },
+  "jitter_s": 0.001
+}
