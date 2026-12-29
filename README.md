@@ -2,7 +2,7 @@
 
 CPU-only fixed-trace evaluation for [vLLM RFC #71516](https://github.com/vllm-project/vllm/issues/71516). Compare how the current packed pool, an optimized fixed stride, and an ideal shared-byte pool fit the same KV admission decisions.
 
-Discussion in the RFC thread: [first results](https://github.com/vllm-project/vllm/issues/71516#issuecomment-8020679885); the reporters' [A2 run settings](https://github.com/vllm-project/vllm/issues/71516#issuecomment-8137001059); [A2 and Qwen3-Next with DP=2](https://github.com/vllm-project/vllm/issues/71516#issuecomment-8193667511).
+Discussion in the RFC thread: [first results](https://github.com/vllm-project/vllm/issues/71516#issuecomment-8020679885); the reporters' [A2 run settings](https://github.com/vllm-project/vllm/issues/71516#issuecomment-8137001059); [A2 and Qwen3-Next with DP=2](https://github.com/vllm-project/vllm/issues/71516#issuecomment-8193667511) and its [correction](https://github.com/vllm-project/vllm/issues/71516#issuecomment-8200767885) (pooled DP engines, validation against c410543d).
 
 ## Reproduce the setup
 
