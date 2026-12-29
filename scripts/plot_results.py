@@ -15,6 +15,9 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from summarize_sim import fixed_state, pool_dp  # noqa: E402
+
 RESULTS = Path(__file__).resolve().parent.parent / "results"
 
 # Reference palette (light mode): surface, ink, and the first categorical slots.
@@ -35,8 +38,8 @@ plt.rcParams.update({
 def aggregate(key):
     """Per (budget, step scale): window-mean Δ mean TTFT, its range, KV-limited time, byte ratio."""
     per = defaultdict(lambda: defaultdict(list))
-    for line in (RESULTS / f"{key}-traceB-windows.jsonl").open():
-        r = json.loads(line)
+    rows = pool_dp([json.loads(line) for line in (RESULTS / f"{key}-traceB-windows.jsonl").open()])
+    for r in rows:   # DP runs are pooled across engines first
         per[(r["budget_gib"], r["step_time_scale"])][r["window"]].append(r)
     out = {}
     for cell, windows in sorted(per.items()):
@@ -45,8 +48,8 @@ def aggregate(key):
                  for runs in windows.values()]
         kv = [statistics.fmean(r["packed"]["admission_stop_time_fraction"].get("kv", 0)
                                for r in runs) for runs in windows.values()]
-        ratio = [r["packed"]["fixed_state_ideal"]["mean_packed_to_ideal_live_ratio"]
-                 for runs in windows.values() for r in runs if "fixed_state_ideal" in r["packed"]]
+        ratio = [f["mean_packed_to_ideal_live_ratio"]
+                 for runs in windows.values() for r in runs for f in fixed_state(r["packed"])]
         out[cell] = {"delta": statistics.fmean(delta), "lo": min(delta), "hi": max(delta),
                      "kv": 100 * statistics.fmean(kv),
                      "ratio": statistics.fmean(ratio) if ratio else None}
@@ -122,7 +125,7 @@ def fig_rfc(path):
         bottom.text(1.53, 0.97, "RFC budget 1.49 GiB", transform=bottom.get_xaxis_transform(),
                     va="top", fontsize=8.5, color=INK2)
         top.set_title(f"{scale:g}× step time: Δ mean TTFT, ideal vs packed")
-        bottom.set_title(f"{scale:g}× step time: packed time KV-limited")
+        bottom.set_title(f"{scale:g}× step time: KV-limited time, mean of engines")
         bottom.set_xlabel("KV cache budget per rank (GiB)")
     axes[0, 0].set_ylabel("Δ mean TTFT (%)")
     axes[1, 0].set_ylabel("time KV-limited (%)")
@@ -130,7 +133,8 @@ def fig_rfc(path):
     fig.suptitle("RFC setup (DP=2, trace_row_id % 2): the answer turns on step time",
                  x=0.01, ha="left", fontsize=12.5, fontweight="bold")
     fig.text(0.01, 0.935, "Five busiest Trace B windows, each DP engine replayed separately, "
-             "3 seeds. Band: range across windows.", color=INK2, fontsize=9.5)
+             "3 seeds. TTFT pools both engines' requests. Band: range across windows.",
+             color=INK2, fontsize=9.5)
     fig.tight_layout(rect=(0, 0, 1, 0.935))
     fig.savefig(path, dpi=200)
 

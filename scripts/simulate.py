@@ -1004,6 +1004,10 @@ def run_once(config, requests_path, budget_gib, scale, ckpt, seed=0, dp_rank=Non
         dp = None if dp_rank is None else (config["sweep"]["dp_size"], dp_rank)
         done = engine.run(load_requests(requests_path, seed, config.get("jitter_s", 0.0), dp))
         results[layout.name] = summarize(engine, done)
+        if dp_rank is not None:
+            # Per-request TTFT, so summarize_sim.py can pool the DP engines exactly.
+            results[layout.name]["ttft_values_s"] = [
+                round(r.first_token - r.arrival, 6) for r in done if r.measured]
     extra = {} if dp_rank is None else {"dp_size": config["sweep"]["dp_size"], "dp_rank": dp_rank}
     return {"window": requests_path.stem, "budget_gib": budget_gib, "step_time_scale": scale, "seed": seed, **extra,
             "ideal_ckpt_tokens": ideal.ckpt_tokens, "geometry": geo, **results}
