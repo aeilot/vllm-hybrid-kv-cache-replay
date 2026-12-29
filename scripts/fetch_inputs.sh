@@ -64,6 +64,16 @@ if [[ ! -d upstream/vllm-ascend-$ascend_rev ]]; then
         "https://codeload.github.com/vllm-project/vllm-ascend/tar.gz/$ascend_rev"
     tar -xzf "$scratch/vllm-ascend.tar.gz" -C upstream
 fi
+# The RFC reporters' A2 run: vllm-ascend v0.32.0rc1 (24487f4) on vLLM c410543d. Run the
+# planner with VLLM_VERSION=0.33.0 (any non-0.32.0 value selects the main lane).
+for src in vllm-ascend:24487f4f48ee99cf45d86d1c504e645549b8c1ef vllm:c410543d9ffff03f5f6c4a8c0ae1d3ad082c4a15; do
+    repo=${src%%:*} ref=${src#*:}
+    if [[ ! -d upstream/$repo-$ref ]]; then
+        curl -fLsS --retry 2 -o "$scratch/$repo-$ref.tar.gz" \
+            "https://codeload.github.com/vllm-project/$repo/tar.gz/$ref"
+        tar -xzf "$scratch/$repo-$ref.tar.gz" -C upstream
+    fi
+done
 mkdir -p data/hf-dsv4
 [[ -f data/hf-dsv4/deepseek-v4.1-flash.json ]] || curl -fLsS --retry 2 \
     -o data/hf-dsv4/deepseek-v4.1-flash.json \

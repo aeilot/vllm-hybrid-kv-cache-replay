@@ -251,16 +251,20 @@ class Request:
         return max(self.cacheable, (self.prompt + self.generated) // HASH_BLOCK * HASH_BLOCK)
 
 
-def load_requests(path, seed=0, jitter_s=0.0):
+def load_requests(path, seed=0, jitter_s=0.0, dp=None):
     """Read a prepared window and chain the per-block content hashes.
 
     A nonzero seed perturbs each arrival uniformly within +/- jitter_s.
+    `dp=(size, rank)` keeps only the rows DP routing `trace_row_id % size`
+    sends to `rank` (the trace row id is `chat_id`, the 0-based source line).
     """
     rng = random.Random(seed)
     interned = {}
     requests = []
     with path.open() as lines:
         rows = [json.loads(line) for line in lines]
+    if dp is not None:
+        rows = [row for row in rows if row["chat_id"] % dp[0] == dp[1]]
     for row in rows:
         chain, parent = [], -1
         full = row["input_length"] // HASH_BLOCK
@@ -989,7 +993,7 @@ def summarize(engine, done):
     return out
 
 
-def run_once(config, requests_path, budget_gib, scale, ckpt, seed=0):
+def run_once(config, requests_path, budget_gib, scale, ckpt, seed=0, dp_rank=None):
     budget = int(budget_gib * GIB)
     geo, packed, ideal = build_layouts(config["model"], budget, ckpt)
     step = dict(config["step_time"], scale=scale)
@@ -997,15 +1001,17 @@ def run_once(config, requests_path, budget_gib, scale, ckpt, seed=0):
     for layout, cf in ((packed, ideal), (ideal, None)):
         engine = Engine(layout, config["scheduler"], step, counterfactual=cf,
                         check=config.get("check", False))
-        done = engine.run(load_requests(requests_path, seed, config.get("jitter_s", 0.0)))
+        dp = None if dp_rank is None else (config["sweep"]["dp_size"], dp_rank)
+        done = engine.run(load_requests(requests_path, seed, config.get("jitter_s", 0.0), dp))
         results[layout.name] = summarize(engine, done)
-    return {"window": requests_path.stem, "budget_gib": budget_gib, "step_time_scale": scale, "seed": seed,
+    extra = {} if dp_rank is None else {"dp_size": config["sweep"]["dp_size"], "dp_rank": dp_rank}
+    return {"window": requests_path.stem, "budget_gib": budget_gib, "step_time_scale": scale, "seed": seed, **extra,
             "ideal_ckpt_tokens": ideal.ckpt_tokens, "geometry": geo, **results}
 
 
 def _run_job(job):
-    config, requests, budget, scale, ckpt, seed = job
-    return json.dumps(run_once(config, requests, budget, scale, ckpt, seed))
+    config, requests, budget, scale, ckpt, seed, dp_rank = job
+    return json.dumps(run_once(config, requests, budget, scale, ckpt, seed, dp_rank))
 
 
 def main():
@@ -1019,12 +1025,15 @@ def main():
     config = json.loads(args.config.read_text())
     config["check"] = args.check
     sweep = config["sweep"]
-    jobs = [(config, requests, budget, scale, ckpt, seed)
+    # `dp_size` replays each DP engine separately; without it, one engine takes every request.
+    dp_ranks = range(sweep["dp_size"]) if "dp_size" in sweep else [None]
+    jobs = [(config, requests, budget, scale, ckpt, seed, dp_rank)
             for requests in args.requests
             for budget in sweep["budget_gib"]
             for scale in sweep["step_time_scale"]
             for ckpt in sweep.get("ideal_ckpt_tokens", [None])
-            for seed in range(sweep.get("seeds", 1))]
+            for seed in range(sweep.get("seeds", 1))
+            for dp_rank in dp_ranks]
     if args.jobs > 1:
         from multiprocessing import Pool as ProcessPool
         with ProcessPool(args.jobs) as workers:

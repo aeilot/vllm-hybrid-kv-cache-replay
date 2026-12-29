@@ -21,14 +21,15 @@ The fetch script extracts the RFC's [vLLM reference revision](https://github.com
 | [Synthetic replay](results/synthetic.json) | Smoke test using illustrative page sizes and admission snapshots |
 | [Bailian trace stats](results/trace-stats-bailian.jsonl), [Mooncake trace stats](results/trace-stats-mooncake.jsonl) | Trace profiles from `scripts/trace_stats.py` |
 | [Static layouts](results/static-layouts.md) | vLLM planner groups, packed stride and slot waste for gpt-oss-120b and Gemma 3 27B |
-| [DeepSeek-V4.1-Flash layouts](results/dsv41-layouts.md) | Groups and physical slots from vllm-ascend's planner for Ascend A3 (BF16) and A5 (packed) |
+| [DeepSeek-V4.1-Flash layouts](results/dsv41-layouts.md), [A2 layout](results/dsv41-layout-a2.json) | Groups and physical slots from vllm-ascend's planner for Ascend A3 (BF16) and A5 (packed) at 9d4d8d8, and for A2 at v0.32.0rc1 (identical to A3) |
 | [Simulator vs vLLM](results/validation.md) | 61 step-by-step checks of the packed simulator against the reference scheduler |
 | [Acceptance report](results/acceptance.md) | Acceptance criteria and their outcome |
 | Control traces (Trace A, Coder, Thinking; two busiest windows each, 3 seeds) | [Qwen3-Next](results/qwen3-next-traceB-controls.md), [Gemma 3](results/gemma3-27b-traceB-controls.md), [gpt-oss](results/gpt-oss-120b-traceB-controls.md), [DeepSeek-V4.1-Flash A3](results/dsv41-flash-a3-traceB-controls.md), [DeepSeek-V4.1-Flash A5](results/dsv41-flash-a5-traceB-controls.md), [two-group illustration](results/dsv4-like-traceB-controls.md) |
+| DeepSeek-V4.1-Flash on A2 with the RFC run's settings (DP=2) | [RFC window, 10 seeds](results/dsv41-flash-a2-traceB.md), [five busiest windows, 3 seeds](results/dsv41-flash-a2-traceB-windows.md) |
 | Packed vs ideal, RFC window, 10 seeds | [Qwen3-Next](results/qwen3-next-traceB.md), [Gemma 3](results/gemma3-27b-traceB.md), [gpt-oss](results/gpt-oss-120b-traceB.md), [DeepSeek-V4.1-Flash A3](results/dsv41-flash-a3-traceB.md), [DeepSeek-V4.1-Flash A5](results/dsv41-flash-a5-traceB.md), [two-group illustration](results/dsv4-like-traceB.md) |
 | Packed vs ideal, five busiest windows, 3 seeds | [Qwen3-Next](results/qwen3-next-traceB-windows.md), [Gemma 3](results/gemma3-27b-traceB-windows.md), [gpt-oss](results/gpt-oss-120b-traceB-windows.md), [DeepSeek-V4.1-Flash A3](results/dsv41-flash-a3-traceB-windows.md), [DeepSeek-V4.1-Flash A5](results/dsv41-flash-a5-traceB-windows.md), [two-group illustration](results/dsv4-like-traceB-windows.md) |
 
-`bash scripts/fetch_inputs.sh --all` also downloads Bailian Trace A, Coder and Thinking and the Mooncake FAST25 traces into `data/traces/` (checking their SHA-256), the gpt-oss-120b and Gemma 3 HF configs into `data/hf/` for `scripts/static_layouts.py`, and vllm-ascend (pinned to 9d4d8d8) with the DeepSeek-V4.1-Flash config for `scripts/dsv4_layout.py`. The Bailian stats use the Qwen3-Next TP=4 layout (`--tp 4 --kernel-multiple 64`); the Mooncake stats use the script defaults. Their prefix-hit figures assume an unbounded cache and are upper bounds.
+`bash scripts/fetch_inputs.sh --all` also downloads Bailian Trace A, Coder and Thinking and the Mooncake FAST25 traces into `data/traces/` (checking their SHA-256), the gpt-oss-120b and Gemma 3 HF configs into `data/hf/` for `scripts/static_layouts.py`, and vllm-ascend (pinned to 9d4d8d8) with the DeepSeek-V4.1-Flash config for `scripts/dsv4_layout.py`. It also fetches vllm-ascend v0.32.0rc1 (24487f4) and vLLM c410543d, the revisions of the RFC reporters' A2 run; run the planner against them with `VLLM_VERSION=0.33.0`. The Bailian stats use the Qwen3-Next TP=4 layout (`--tp 4 --kernel-multiple 64`); the Mooncake stats use the script defaults. Their prefix-hit figures assume an unbounded cache and are upper bounds.
 
 ## Scheduler simulation on Trace B
 
@@ -37,7 +38,7 @@ The fetch script extracts the RFC's [vLLM reference revision](https://github.com
 - **packed**: vLLM's shared pool. Every group allocation takes one slot sized by the widest group.
 - **ideal_shared_bytes**: every allocation is charged its own bytes, with free compaction. It is an upper bound with no relocation cost, and it keeps each layout's block and checkpoint grid, so only allocation granularity changes.
 
-Six layouts. All are TP=4; the KV dtype is noted per layout:
+Seven layouts. All are TP=4; the KV dtype is noted per layout:
 
 | Config | Groups | Packed slot waste | Notes |
 | --- | --- | --- | --- |
@@ -46,6 +47,7 @@ Six layouts. All are TP=4; the KV dtype is noted per layout:
 | `gpt-oss-120b-traceB` | 1 SWA group + 1 full group of 18 layers, window 128 | 0% | Control: packed and ideal must coincide |
 | `dsv41-flash-a3-traceB` | DeepSeek-V4.1-Flash on Ascend A3, BF16 KV: 1 MLA group (long KV + indexer of the 4 KV-source layers, 360.625 KiB), 1 compressor ring group (3 layers, 384 KiB), 10 bounded-replay SWA groups (4 layers, 512 KiB each), window 128, 128-token blocks | Every block ID reserves one page in each of the 4 physical slots (528.25 KiB): MLA 32%, ring 27%, SWA 3% | From vllm-ascend's planner (`dsv4_layout.py`); draft layers left out |
 | `dsv41-flash-a5-traceB` | The same model on Ascend A5 with packed FP8/FP4 KV: MLA 129.75 KiB, ring 384 KiB, SWA 272 KiB per group | 452 KiB per block ID: MLA 71%, ring 15%, SWA 40% | Same source |
+| `dsv41-flash-a2-traceB` | The A3 groups on Ascend A2 (910B3), as in the RFC reporters' run: vllm-ascend v0.32.0rc1 on vLLM c410543d, `swa_bounded_replay=False`, retention interval 0, no drafts, DP=2 with `trace_row_id % 2` routing | As A3 | The reporters' local build pairs SWA layers (256 KiB groups); that slot placement is not public, so this uses the stock grouping |
 | `dsv4-like-traceB` | 1 history group (360.625 KiB slot) + 1 bounded-replay SWA group (256 KiB), window 128, 128-token blocks | 29% per SWA slot | The two-group picture from the RFC text; kept as an illustration |
 
 For GDN, the best fixed stride equals the packed stride, because it must cover a state and is already at the alignment minimum. For gpt-oss the packed stride is already exact.
@@ -96,7 +98,7 @@ All of the following follows the reference revision with default settings. The v
 
 - Speculative decoding.
 - `reserved_blocks` for async KV loads and the watermark (set to 0).
-- DP routing.
+- DP coordination. `sweep.dp_size` routes rows by `chat_id % dp_size` and replays each DP engine independently, with its own cache and budget.
 - Partial-block (sub-block) prefix hits.
 - KV connectors.
 - Relocation cost.
@@ -152,6 +154,7 @@ The ideal layout has no vLLM counterpart. It reuses the validated code and chang
 - **Two effects add up.** More requests fit when admission is KV-limited, and freed bytes keep more prefix cache. For example, at 4 GiB with 1× step time, Qwen3-Next is never KV-limited, yet mean TTFT falls 8% because more prompts hit the cache.
 - **Without KV pressure, only the prefix-cache effect remains.** At 1× step time it is up to 8% (Qwen3-Next, 4 GiB) and 7% (Gemma 3, 12 GiB). At 0.5× step time with no KV-limited time, mean TTFT differs by at most 1.3%.
 - **Fixed-state recovery says little.** The check uses the same two tests as admission: this chunk and the whole sequence. The median shortfall of a blocked request is small next to what the ideal layout frees, so most blocked decisions would fit. Recovery is 99% to 100% for Qwen3-Next and DeepSeek-V4.1 A5, and at least 64% to 84% for the other layouts, where the whole-sequence test often binds. The closed-loop numbers are the useful ones.
+- **On A2 with the RFC run's settings, the outcome hinges on step time.** DP=2 halves each engine's load. At 1.49 GiB per rank, packed admission is never KV-limited at 1× step time, and the layouts coincide. At 2× it is KV-limited 11% to 12% of the time, and the ideal pool lowers mean TTFT by 12.0% on the RFC window and by 13.7% (9.6% to 16.5%) over the five busiest windows. A calibrated step time is needed to settle it.
 - **On Ascend, the packing cost depends on the chip generation.** On A5 the packed formats shrink the MLA pages far more than the SWA and ring pages, so a block ID wastes about half its bytes on average. On A3 the waste is 12% to 14%.
 
 ## Replay inputs

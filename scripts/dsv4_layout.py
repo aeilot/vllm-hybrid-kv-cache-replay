@@ -3,7 +3,7 @@
 Builds the backbone's cache specs with vllm-ascend's production factories
 (`make_*_cache_spec`, the compressor ring spec) for a given Ascend device
 generation, then runs its grouping (`group_cache_specs`) and slot placement
-(`_get_worker_layer_tuples`). Reports every physical slot, its members'
+(`_get_worker_layer_tuples`, or `get_layer_tuples` on v0.32.0rc1). Reports every physical slot, its members'
 unpadded pages, and the scheduler groups with their bytes per block: the input
 simulate.py needs. Draft (MTP/DSpark) layers are left out.
 
@@ -24,9 +24,18 @@ def load_planner(device):
     build_info = types.ModuleType("vllm_ascend._build_info")
     build_info.__device_type__ = device
     sys.modules["vllm_ascend._build_info"] = build_info
+    # v0.32.0rc1's cache_config imports vllm_ascend.utils, which imports
+    # torch_npu at load time; the planner itself never calls it.
+    import importlib.machinery
+    torch_npu = types.ModuleType("torch_npu")
+    torch_npu.__spec__ = importlib.machinery.ModuleSpec("torch_npu", None)
+    sys.modules.setdefault("torch_npu", torch_npu)
     import upstream_env  # noqa: F401  (must precede vllm imports)
     import torch
-    from vllm_ascend.core.kv_cache_compat import CircularBufferSpec
+    try:
+        from vllm_ascend.core.kv_cache_compat import CircularBufferSpec
+    except ImportError:  # v0.32.0rc1 uses the vLLM spec directly
+        from vllm.v1.kv_cache_interface import CircularBufferSpec
     from vllm_ascend.core.kv_cache_interface import (
         AscendCircularBufferSpec, AscendMLAAttentionSpec, AscendSlidingWindowMLASpec)
     from vllm_ascend.models.deepseek_v41 import cache_config as cc
@@ -95,7 +104,12 @@ def main():
     text = types.SimpleNamespace(**json.loads(args.hf_config.read_text())["text_config"])
     specs = build_specs(P, text, args.block_size, args.bounded_replay)
     groups = P.cc.make_cache_groups(P.cc.group_cache_specs(specs))
-    slot_pages, slot_layers = P.cc._get_worker_layer_tuples(groups)
+    # 9d4d8d8 calls the slot placement `_get_worker_layer_tuples`; v0.32.0rc1
+    # calls it `get_layer_tuples` and takes per-layer specs.
+    if hasattr(P.cc, "_get_worker_layer_tuples"):
+        slot_pages, slot_layers = P.cc._get_worker_layer_tuples(groups)
+    else:
+        slot_pages, slot_layers = P.cc.get_layer_tuples(specs)
     stride = sum(slot_pages)
     slots = [{"page_bytes": page,
               "members": [{"layer": n, "kind": kind(P, specs[n]),

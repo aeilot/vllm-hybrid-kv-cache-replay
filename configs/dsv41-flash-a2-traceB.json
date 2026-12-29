@@ -1,0 +1,106 @@
+{
+  "description": "DeepSeek-V4.1-Flash on Ascend A2 (910B3), BF16 KV, as in the RFC #71516 run: vLLM c410543d, vllm-ascend v0.32.0rc1 (24487f4) planner (scripts/dsv4_layout.py --device A2; identical to A3): one MLA group (360.625 KiB), one compressor ring group (384 KiB), ten SWA groups of 4 layers (512 KiB); 128-token blocks, window 128. swa_bounded_replay=False, prefix_cache_retention_interval=0, no MTP/DSpark, DP=2 with trace_row_id % 2 routing. The reporters' local build pairs SWA layers (256 KiB groups); that slot placement is not public, so this uses the stock grouping.",
+  "model": {
+    "type": "attention_groups",
+    "block_tokens": 128,
+    "stride_bytes": 540928,
+    "sliding_window": 128,
+    "swa_bounded_replay": false,
+    "groups": [
+      {
+        "kind": "full",
+        "layers": 8,
+        "page_bytes": 369280
+      },
+      {
+        "kind": "ring",
+        "layers": 3,
+        "page_bytes": 393216
+      },
+      {
+        "kind": "swa",
+        "layers": 4,
+        "page_bytes": 524288
+      },
+      {
+        "kind": "swa",
+        "layers": 4,
+        "page_bytes": 524288
+      },
+      {
+        "kind": "swa",
+        "layers": 4,
+        "page_bytes": 524288
+      },
+      {
+        "kind": "swa",
+        "layers": 4,
+        "page_bytes": 524288
+      },
+      {
+        "kind": "swa",
+        "layers": 4,
+        "page_bytes": 524288
+      },
+      {
+        "kind": "swa",
+        "layers": 4,
+        "page_bytes": 524288
+      },
+      {
+        "kind": "swa",
+        "layers": 4,
+        "page_bytes": 524288
+      },
+      {
+        "kind": "swa",
+        "layers": 4,
+        "page_bytes": 524288
+      },
+      {
+        "kind": "swa",
+        "layers": 4,
+        "page_bytes": 524288
+      },
+      {
+        "kind": "swa",
+        "layers": 4,
+        "page_bytes": 524288
+      }
+    ]
+  },
+  "scheduler": {
+    "max_num_seqs": 128,
+    "max_num_batched_tokens": 4096,
+    "watermark": 0.0,
+    "prefix_cache_retention_interval": 0
+  },
+  "step_time": {
+    "base_s": 0.008,
+    "per_prefill_token_s": 3.5e-05,
+    "per_decode_seq_s": 6e-05,
+    "per_context_token_s": 0.0
+  },
+  "sweep": {
+    "budget_gib": [
+      0.5,
+      1,
+      1.49,
+      1.5,
+      2,
+      3,
+      4
+    ],
+    "step_time_scale": [
+      0.5,
+      1.0,
+      2.0
+    ],
+    "ideal_ckpt_tokens": [
+      null
+    ],
+    "seeds": 10,
+    "dp_size": 2
+  },
+  "jitter_s": 0.001
+}
