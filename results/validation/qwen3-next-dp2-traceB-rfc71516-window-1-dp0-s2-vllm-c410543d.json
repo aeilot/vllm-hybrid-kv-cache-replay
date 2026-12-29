@@ -1,0 +1,85 @@
+{
+ "config": "qwen3-next-dp2-traceB",
+ "window": "rfc71516-window.jsonl",
+ "retention": "sparse",
+ "budget_gib": 1.0,
+ "dp_size": 2,
+ "dp_rank": 0,
+ "step_time_scale": 2.0,
+ "vllm_revision": "c410543d",
+ "capacity_blocks": 272,
+ "ttft_upstream": {
+  "mean": 5.713,
+  "p50": 5.8901,
+  "p90": 11.8024,
+  "p99": 12.9137
+ },
+ "ttft_sim": {
+  "mean": 5.9726,
+  "p50": 6.2968,
+  "p90": 12.2134,
+  "p99": 12.9771
+ },
+ "requests_same_ttft_within_1ms": 38,
+ "requests": 193,
+ "abs_ttft_diff_p50_p90_max_s": [
+  0.1798,
+  0.6889,
+  1.1068
+ ],
+ "prefix_hit_tokens_upstream": 10560,
+ "prefix_hit_tokens_sim": 12480,
+ "requests_same_hit": 190,
+ "upstream_steps": 1239,
+ "sim_steps": 1239,
+ "steps_compared": 1239,
+ "identical_schedule_steps": 414,
+ "identical_schedule_and_free_steps": 67,
+ "first_divergence_step": 67,
+ "first_schedule_divergence_step": 67,
+ "divergence": [
+  {
+   "step": 67,
+   "only_upstream": {
+    "85628": 507
+   },
+   "only_sim": {},
+   "free_upstream": 1,
+   "free_sim": 9,
+   "upstream_new_hits": {
+    "85628": 640
+   }
+  },
+  {
+   "step": 68,
+   "only_upstream": {
+    "85628": 1,
+    "85632": 228
+   },
+   "only_sim": {
+    "85628": 507
+   },
+   "free_upstream": 8,
+   "free_sim": 3,
+   "upstream_new_hits": {
+    "85630": 0,
+    "85632": 0
+   }
+  },
+  {
+   "step": 69,
+   "only_upstream": {
+    "85632": 1
+   },
+   "only_sim": {
+    "85632": 228
+   },
+   "free_upstream": 5,
+   "free_sim": 2,
+   "upstream_new_hits": {
+    "85634": 640,
+    "85636": 0
+   }
+  }
+ ]
+}

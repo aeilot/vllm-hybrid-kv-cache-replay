@@ -2,6 +2,8 @@
 
 CPU-only fixed-trace evaluation for [vLLM RFC #71516](https://github.com/vllm-project/vllm/issues/71516). Compare how the current packed pool, an optimized fixed stride, and an ideal shared-byte pool fit the same KV admission decisions.
 
+Discussion in the RFC thread: [first results](https://github.com/vllm-project/vllm/issues/71516#issuecomment-8020679885); the reporters' [A2 run settings](https://github.com/vllm-project/vllm/issues/71516#issuecomment-8137001059); [A2 and Qwen3-Next with DP=2](https://github.com/vllm-project/vllm/issues/71516#issuecomment-8193667511).
+
 ## Reproduce the setup
 
 Use Python 3.11 or later, Bash, curl, and tar. The scripts use the Python standard library and need no model weights or accelerator drivers.
@@ -22,7 +24,7 @@ The fetch script extracts the RFC's [vLLM reference revision](https://github.com
 | [Bailian trace stats](results/trace-stats-bailian.jsonl), [Mooncake trace stats](results/trace-stats-mooncake.jsonl) | Trace profiles from `scripts/trace_stats.py` |
 | [Static layouts](results/static-layouts.md) | vLLM planner groups, packed stride and slot waste for gpt-oss-120b and Gemma 3 27B |
 | [DeepSeek-V4.1-Flash layouts](results/dsv41-layouts.md), [A2 layout](results/dsv41-layout-a2.json) | Groups and physical slots from vllm-ascend's planner for Ascend A3 (BF16) and A5 (packed) at 9d4d8d8, and for A2 at v0.32.0rc1 (identical to A3) |
-| [Simulator vs vLLM](results/validation.md) | 61 step-by-step checks of the packed simulator against the reference scheduler |
+| [Simulator vs vLLM](results/validation.md) | 89 step-by-step checks of the packed simulator against the reference scheduler, plus 28 against c410543d (the RFC reporters' revision) |
 | [Acceptance report](results/acceptance.md) | Acceptance criteria and their outcome |
 | Control traces (Trace A, Coder, Thinking; two busiest windows each, 3 seeds) | [Qwen3-Next](results/qwen3-next-traceB-controls.md), [Gemma 3](results/gemma3-27b-traceB-controls.md), [gpt-oss](results/gpt-oss-120b-traceB-controls.md), [DeepSeek-V4.1-Flash A3](results/dsv41-flash-a3-traceB-controls.md), [DeepSeek-V4.1-Flash A5](results/dsv41-flash-a5-traceB-controls.md), [two-group illustration](results/dsv4-like-traceB-controls.md) |
 | DeepSeek-V4.1-Flash on A2 with the RFC run's settings (DP=2) | [RFC window, 10 seeds](results/dsv41-flash-a2-traceB.md), [five busiest windows, 3 seeds](results/dsv41-flash-a2-traceB-windows.md) |
@@ -114,17 +116,24 @@ The step-time coefficients are uncalibrated placeholders, so results are reporte
 
 ```bash
 PYTHONPATH=upstream/vllm-e5515106efc2cbdd51c84a5428062c6b5db90566 \
-  .venv/bin/python scripts/validate_upstream.py configs/qwen3-next-traceB.json data/rfc71516-window.jsonl --budget-gib 1.5 [--dense]
+  .venv/bin/python scripts/validate_upstream.py configs/qwen3-next-traceB.json data/rfc71516-window.jsonl --budget-gib 1.5 [--dense] [--dp-rank R] [--step-scale S]
 python3 scripts/summarize_validation.py results/validation/*.json
 ```
 
-[59 of 61 checks](results/validation.md) match vLLM exactly: the same schedule and free-block count at every step, and the same TTFT and prefix hit for every request, over 304,662 steps in total. They cover the six layouts, sparse and dense retention, the five busiest Trace B windows at several budgets, and one window each of Trace A, Coder and Thinking. The two exceptions are Qwen3-Next on the Coder and Thinking windows (1.5 GiB), which are long-prompt or long-output runs with many preemptions:
+`--dp-rank` replays one DP engine's rows (`trace_row_id % sweep.dp_size`) on both sides; `--step-scale` scales the step-time model as the sweep does. Point `PYTHONPATH` at `upstream/vllm-c410543d…` to check against the RFC reporters' revision, which builds KV groups from specs; the script handles both.
+
+[87 of 89 checks](results/validation.md) against the reference revision match vLLM exactly: the same schedule and free-block count at every step, and the same TTFT and prefix hit for every request, over 366,634 steps in total. They cover the seven layouts, sparse and dense retention, the five busiest Trace B windows at several budgets, one window each of Trace A, Coder and Thinking, and 28 DP=2 runs (DeepSeek-V4.1-Flash A2 and Qwen3-Next, both DP ranks, 1× and 2× step time). The two exceptions are Qwen3-Next on the Coder and Thinking windows (1.5 GiB), which are long-prompt or long-output runs with many preemptions:
 
 - Every request's prefix hit matches.
 - Coder: 18,680 of 18,696 steps are identical, and mean TTFT is off by +0.71%.
 - Thinking: the first 27,396 of 48,955 steps are identical, and mean TTFT is off by −0.02%.
 
 The remaining difference is in eviction after preemption and is not yet identified.
+
+Against c410543d, the revision of the RFC reporters' A2 run, the same 28 DP=2 runs give:
+
+- **DeepSeek-V4.1-Flash A2: 14 of 14 match exactly.** Its full-attention, ring and SWA groups behave the same in both revisions.
+- **Qwen3-Next: none match exactly.** The free-block count first differs at step 67 to 115, before any schedule difference, and the simulator's mean TTFT is off by −1% to +57%. GDN state-block accounting changed between c410543d and the reference revision; the simulator follows the reference revision.
 
 The ideal layout has no vLLM counterpart. It reuses the validated code and changes only allocation costs.
 
